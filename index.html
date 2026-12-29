@@ -1,0 +1,3386 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>柏松藥局：午後執業日記｜3D 社區藥師互動遊戲</title>
+  <meta name="description" content="大仁科技大學藥事概論第三組訪談黃榮貴藥師作品，吉卜力風格 3D 社區藥局互動計分模擬遊戲。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --cream: #fbf6ea;
+      --paper: rgba(251, 246, 234, 0.94);
+      --ink: #3c2f25;
+      --ink-soft: #6c5b4c;
+      --sage: #6f8c7a;
+      --sage-deep: #4e6b59;
+      --slate: #647c90;
+      --amber: #c98a3f;
+      --rose: #b86762;
+      --border: rgba(92, 72, 54, 0.22);
+      --shadow: 0 12px 32px rgba(60, 47, 37, 0.18);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #e8dec8;
+      color: var(--ink);
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      user-select: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Loading & Fallback */
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: linear-gradient(155deg, #f3ecda 0%, #dbe5dc 52%, #dce4ec 100%);
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #loading.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-dot {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 4px solid rgba(111, 140, 122, 0.22);
+      border-top-color: var(--sage-deep);
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #webgl-fallback {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: var(--cream);
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+
+    /* Title Screen */
+    #title-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(180deg, rgba(247, 238, 220, 0.28) 0%, rgba(78, 60, 42, 0.34) 100%);
+      backdrop-filter: blur(2px);
+      transition: opacity 0.55s ease, visibility 0.55s ease;
+    }
+    #title-screen.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .title-card {
+      width: min(470px, 100%);
+      background: var(--paper);
+      border: 1.5px solid var(--border);
+      border-radius: 24px;
+      padding: 28px 26px 24px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .title-pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--sage-deep);
+      background: rgba(111, 140, 122, 0.14);
+      margin-bottom: 10px;
+    }
+    .title-card h1 {
+      margin: 0;
+      font-family: "Noto Serif TC", "Cormorant Garamond", serif;
+      font-size: clamp(24px, 5vw, 31px);
+      line-height: 1.25;
+      color: var(--ink);
+    }
+    .title-sub {
+      margin: 8px 0 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--ink-soft);
+    }
+    .title-credits {
+      font-size: 12px;
+      line-height: 1.65;
+      color: var(--ink-soft);
+      background: rgba(100, 124, 144, 0.09);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+    .btn-primary {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      padding: 13px 28px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      color: #fffdf8;
+      background: linear-gradient(135deg, var(--sage) 0%, var(--slate) 100%);
+      box-shadow: 0 8px 20px rgba(78, 107, 89, 0.28);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.05); }
+    .btn-primary:active { transform: translateY(1px); }
+    .btn-secondary {
+      appearance: none;
+      border: 1.2px solid var(--border);
+      cursor: pointer;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      background: rgba(255, 252, 244, 0.9);
+      transition: background 0.15s ease;
+    }
+    .btn-secondary:hover { background: #fff; }
+
+    /* Top HUD */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .hud-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .hud-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(60, 47, 37, 0.12);
+      backdrop-filter: blur(8px);
+    }
+    .hud-chip small {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-soft);
+    }
+    .hud-chip.streak { color: #9c5b19; background: rgba(254, 241, 214, 0.95); }
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(60, 47, 37, 0.12);
+    }
+    .mini-stat {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dot-t { width: 8px; height: 8px; border-radius: 50%; background: var(--sage); }
+    .dot-c { width: 8px; height: 8px; border-radius: 50%; background: var(--slate); }
+    .dot-b { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(60, 47, 37, 0.12);
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+    .hud-btn:hover { background: #fff; transform: translateY(-1px); }
+
+    /* Bottom Controls Hint */
+    #controls-hint {
+      position: fixed;
+      left: 50%;
+      bottom: calc(12px + var(--safe-b));
+      transform: translateX(-50%);
+      z-index: 20;
+      pointer-events: none;
+      background: rgba(60, 47, 37, 0.72);
+      color: #fbf6ea;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Task Drawer */
+    #task-drawer {
+      position: fixed;
+      top: 56px;
+      right: 12px;
+      z-index: 45;
+      width: min(330px, calc(100vw - 24px));
+      max-height: calc(100dvh - 80px);
+      display: flex;
+      flex-direction: column;
+      background: var(--paper);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      transform: translateX(calc(100% + 28px));
+      transition: transform 0.28s cubic-bezier(.22,.8,.28,1);
+    }
+    #task-drawer.open { transform: translateX(0); }
+    .drawer-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .drawer-list {
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .task-item {
+      width: 100%;
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 252, 244, 0.85);
+      border-radius: 13px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: left;
+      cursor: pointer;
+      color: var(--ink);
+      font-family: inherit;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .task-item:hover { background: #fff; border-color: var(--sage); }
+    .task-item.done { opacity: 0.72; background: rgba(111, 140, 122, 0.1); }
+    .task-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      background: rgba(201, 138, 63, 0.14);
+      flex-shrink: 0;
+    }
+    .task-item.done .task-icon { background: rgba(111, 140, 122, 0.22); }
+    .task-meta strong { display: block; font-size: 13px; }
+    .task-meta span { display: block; font-size: 11px; color: var(--ink-soft); }
+    .task-status { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--sage-deep); }
+
+    /* Dialogue Panel */
+    #dialog-panel {
+      position: fixed;
+      left: 50%;
+      bottom: calc(12px + var(--safe-b));
+      transform: translate(-50%, 118%);
+      z-index: 50;
+      width: min(760px, calc(100vw - 20px));
+      max-height: 58dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--paper);
+      border: 1.5px solid var(--border);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+      overflow: hidden;
+      transition: transform 0.34s cubic-bezier(.22,.82,.26,1);
+    }
+    #dialog-panel.open { transform: translate(-50%, 0); }
+    .dlg-header {
+      padding: 12px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(90deg, rgba(111, 140, 122, 0.14) 0%, rgba(100, 124, 144, 0.08) 100%);
+    }
+    .dlg-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .dlg-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: #fffdf8;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    .dlg-npc { font-family: "Noto Serif TC", serif; font-size: 16px; font-weight: 700; }
+    .dlg-role { font-size: 12px; color: var(--ink-soft); }
+    .icon-close {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.75);
+      color: var(--ink);
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 16px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .dlg-body {
+      padding: 12px 16px 14px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .dlg-question {
+      font-size: 14.5px;
+      line-height: 1.65;
+      margin: 0 0 12px;
+      font-weight: 500;
+    }
+    .dlg-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .opt-btn {
+      appearance: none;
+      border: 1.2px solid var(--border);
+      background: #fffdf8;
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 11px 13px;
+      font-family: inherit;
+      font-size: 13.5px;
+      line-height: 1.5;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    .opt-btn:hover:not(:disabled) {
+      border-color: var(--sage);
+      background: rgba(111, 140, 122, 0.08);
+      transform: translateX(2px);
+    }
+    .opt-btn:disabled { cursor: default; }
+    .opt-btn.correct {
+      border-color: var(--sage-deep);
+      background: rgba(111, 140, 122, 0.18);
+      font-weight: 600;
+    }
+    .opt-btn.wrong {
+      border-color: var(--rose);
+      background: rgba(184, 103, 98, 0.14);
+    }
+    .opt-key {
+      min-width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: rgba(100, 124, 144, 0.14);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+    .dlg-feedback {
+      margin-top: 12px;
+      border-radius: 14px;
+      padding: 12px 14px;
+      border: 1.2px solid var(--border);
+      background: rgba(255, 252, 244, 0.96);
+      display: none;
+    }
+    .dlg-feedback.show { display: block; }
+    .dlg-feedback.good { border-color: var(--sage); background: rgba(226, 238, 229, 0.85); }
+    .dlg-feedback.warn { border-color: var(--amber); background: rgba(250, 239, 217, 0.9); }
+    .dlg-feedback.bad { border-color: var(--rose); background: rgba(246, 226, 224, 0.9); }
+    .fb-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .fb-text { font-size: 13px; line-height: 1.6; color: var(--ink); margin-bottom: 6px; }
+    .fb-note {
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--ink-soft);
+      border-top: 1px dashed var(--border);
+      padding-top: 6px;
+      margin-bottom: 10px;
+    }
+    .fb-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+    /* Certificate Modal */
+    #result-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(48, 38, 29, 0.56);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #result-modal.open { display: flex; }
+    .cert-card {
+      width: min(600px, 100%);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #fdf9ef;
+      border: 3px double rgba(111, 140, 122, 0.65);
+      border-radius: 22px;
+      padding: 24px 22px;
+      box-shadow: var(--shadow);
+      text-align: center;
+    }
+    .cert-label { font-size: 12px; letter-spacing: 0.14em; color: var(--sage-deep); font-weight: 700; }
+    .cert-card h2 {
+      font-family: "Noto Serif TC", serif;
+      font-size: clamp(22px, 4.8vw, 28px);
+      margin: 6px 0 4px;
+    }
+    .cert-score {
+      font-family: "Cormorant Garamond", "Noto Serif TC", serif;
+      font-size: 46px;
+      font-weight: 700;
+      color: var(--sage-deep);
+      line-height: 1.1;
+    }
+    .cert-best {
+      display: inline-block;
+      margin: 4px 0 12px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #8c5319;
+      background: #fdecc7;
+    }
+    .cert-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .cert-stat-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 6px;
+      background: rgba(255, 255, 255, 0.7);
+    }
+    .cert-stat-box strong { display: block; font-size: 18px; }
+    .cert-stat-box span { font-size: 11px; color: var(--ink-soft); }
+    .cert-quote {
+      font-family: "Noto Serif TC", serif;
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--ink);
+      background: rgba(111, 140, 122, 0.11);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin: 12px 0;
+      text-align: left;
+    }
+    .cert-review {
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin: 10px 0 16px;
+    }
+    .review-row {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.5;
+      background: #fffdf8;
+    }
+    .review-row strong { display: block; font-size: 12.5px; }
+    .cert-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translate(-50%, -14px);
+      z-index: 80;
+      pointer-events: none;
+      opacity: 0;
+      background: rgba(60, 47, 37, 0.9);
+      color: #fffdf6;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 720px) {
+      #hud { padding: 8px; gap: 6px; }
+      .hud-stats { display: none; }
+      .hud-chip, .hud-btn { font-size: 12px; padding: 5px 10px; }
+      #controls-hint { font-size: 11px; padding: 5px 11px; }
+      #dialog-panel { max-height: 62dvh; border-radius: 18px 18px 16px 16px; }
+      .dlg-question { font-size: 13.5px; }
+      .opt-btn { font-size: 13px; padding: 9px 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div id="loading">
+    <div class="loader-dot"></div>
+    <div style="font-family:'Noto Serif TC',serif;font-weight:700;font-size:17px;">正在推開柏松藥局的木門…</div>
+    <div style="font-size:12px;color:var(--ink-soft);">建構吉卜力午後光影與 3D 人物角色中</div>
+  </div>
+
+  <div id="webgl-fallback">
+    <div>
+      <h2>瀏覽器暫不支援 3D WebGL 畫面</h2>
+      <p style="font-size:14px;color:var(--ink-soft);line-height:1.6;">請改用最新版 Chrome、Edge 或 Safari 開啟，並確認已啟用硬體加速。</p>
+    </div>
+  </div>
+
+  <div id="title-screen">
+    <div class="title-card">
+      <div class="title-pill">大仁科大藥事概論・第三組實務訪談</div>
+      <h1>柏松藥局：午後執業日記</h1>
+      <p class="title-sub">
+        走進暖陽斜照的社區藥局，與 <strong>黃榮貴藥師</strong>、社區長輩、上班族及實習生互動，完成 <strong>7 道真實執業挑戰</strong>（還有櫃檯旁打盹的橘貓彩蛋！）。
+      </p>
+      <div class="title-credits">
+        <strong>受訪藥師：</strong>高雄市柏松藥局 黃榮貴 負責藥師<br />
+        <strong>核心經歷：</strong>大仁科大藥學系｜高科大行銷碩士｜青年生技董事長｜好藥坊藥局聯盟核心推動者｜高雄市藥師公會常務理事<br />
+        <strong>第三組成員：</strong>陳敬理、陳靖宣、施泰宇、辜立萱、林慈雅、王鏡瑾、鄭凱謙、莊云行
+      </div>
+      <button id="btn-start" class="btn-primary">推門開始執業</button>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-chip">分數 <span id="hud-score">0</span> <small id="hud-best"></small></div>
+      <div class="hud-chip">進度 <span id="hud-progress">0 / 7</span></div>
+      <div class="hud-chip streak" id="hud-streak" style="display:none;">連擊 ×1.2</div>
+      <div class="hud-stats">
+        <span class="mini-stat"><i class="dot-t"></i>信任 <b id="stat-trust">60</b></span>
+        <span class="mini-stat"><i class="dot-c"></i>專業 <b id="stat-clinical">60</b></span>
+        <span class="mini-stat"><i class="dot-b"></i>經營 <b id="stat-business">60</b></span>
+      </div>
+    </div>
+    <div class="hud-group">
+      <button id="btn-tasks" class="hud-btn">任務導覽</button>
+      <button id="btn-cam" class="hud-btn">重置視角</button>
+      <button id="btn-audio" class="hud-btn">音效：開</button>
+      <button id="btn-help" class="hud-btn">操作</button>
+    </div>
+  </div>
+
+  <div id="controls-hint">電腦：WASD／方向鍵走動・點擊角色互動・拖曳旋轉・滾輪縮放｜手機：點角色或點右上任務導覽</div>
+
+  <aside id="task-drawer">
+    <div class="drawer-head">
+      <span>今日執業任務（7 關＋橘貓彩蛋）</span>
+      <button id="btn-close-drawer" class="icon-close" aria-label="關閉">×</button>
+    </div>
+    <div id="task-list" class="drawer-list"></div>
+  </aside>
+
+  <section id="dialog-panel" aria-live="polite">
+    <div class="dlg-header">
+      <div class="dlg-title-wrap">
+        <div id="dlg-badge" class="dlg-badge">💊</div>
+        <div>
+          <div id="dlg-npc" class="dlg-npc"></div>
+          <div id="dlg-role" class="dlg-role"></div>
+        </div>
+      </div>
+      <button id="dlg-close" class="icon-close" aria-label="關閉對話">×</button>
+    </div>
+    <div class="dlg-body">
+      <p id="dlg-question" class="dlg-question"></p>
+      <div id="dlg-options" class="dlg-options"></div>
+      <div id="dlg-feedback" class="dlg-feedback">
+        <div id="dlg-fb-title" class="fb-title"></div>
+        <div id="dlg-fb-text" class="fb-text"></div>
+        <div id="dlg-fb-note" class="fb-note"></div>
+        <div class="fb-actions">
+          <button id="dlg-next" class="btn-primary" style="padding:9px 20px;font-size:13.5px;">繼續執業</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="result-modal">
+    <div class="cert-card">
+      <div class="cert-label">柏松藥局・今日執業結算證書</div>
+      <h2 id="res-title">社區健康守護大師</h2>
+      <div id="res-score" class="cert-score">0</div>
+      <div id="res-best-tag" class="cert-best">歷史最佳：0 分</div>
+      <div class="cert-stats">
+        <div class="cert-stat-box"><strong id="res-trust">60</strong><span>社區信任</span></div>
+        <div class="cert-stat-box"><strong id="res-clinical">60</strong><span>臨床專業</span></div>
+        <div class="cert-stat-box"><strong id="res-business">60</strong><span>藥局經營</span></div>
+      </div>
+      <div id="res-quote" class="cert-quote"></div>
+      <div id="res-review" class="cert-review"></div>
+      <div class="cert-actions">
+        <button id="btn-share" class="btn-secondary">複製成績分享</button>
+        <button id="btn-replay" class="btn-primary">再執業一次</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+    // ==================== 1. 訪談關卡資料 ====================
+    const STATIONS = [
+      {
+        id: 'chen',
+        badge: '👴',
+        name: '陳阿伯',
+        role: '慢性處方箋病人｜原廠藥 vs 學名藥',
+        short: '學名藥替換溝通',
+        pos: new THREE.Vector3(-2.65, 0, -0.75),
+        interactPos: new THREE.Vector3(-1.45, 0, 0.25),
+        camOffset: new THREE.Vector3(2.3, 1.85, 2.75),
+        lookOffset: new THREE.Vector3(0, 1.05, 0),
+        question: '陳阿伯拿著慢性處方箋皺眉說：「這個學名藥包裝不一樣，診所暗示我換藥好像比較沒效，我堅持要進口原廠藥！」身為藥師，你會怎麼溝通最能建立信心？',
+        options: [
+          {
+            quality: 'best',
+            points: 100,
+            delta: { trust: 10, clinical: 12, business: 6 },
+            text: '說明「三同政策」與衛福部 BA/BE 試驗確認吸收表現夠接近，點出進口原廠藥常缺貨易斷藥，並提議先領一個月試用、主動追蹤血壓與血糖數據。',
+            feedback: '精準化解了「反安慰劑效應」！結合法規實證、供應鏈穩定度與階段性客觀數據，讓長輩自己看見效果建立信任。'
+          },
+          {
+            quality: 'warn',
+            points: 45,
+            delta: { trust: -2, clinical: 5, business: 0 },
+            text: '只說：「成分劑量都一樣啦，政府合格不用擔心」，就直接包好遞給他。',
+            feedback: '雖然內容沒錯，但忽略長輩先入為主的擔憂與診所端暗示，容易造成溝通摩擦與不信任感。'
+          },
+          {
+            quality: 'bad',
+            points: 10,
+            delta: { trust: -8, clinical: -4, business: -4 },
+            text: '直接批評：「那個診所亂講話，他們只是想讓您以為原廠藥比較高級。」',
+            feedback: '批評開方端不僅無助說服病人，還會破壞醫藥合作信任，讓病人夾在中間更焦慮。'
+          },
+          {
+            quality: 'bad',
+            points: 0,
+            delta: { trust: -10, clinical: -6, business: -5 },
+            text: '回答：「不喜歡就不要領學名藥，請您自己花錢去別家找原廠藥吧。」',
+            feedback: '沒有協助解決用藥中斷風險，也流失了社區藥局最重要的在地信任關係。'
+          }
+        ],
+        note: '訪談重點：三同政策（同成分／劑量／劑型）、BA（生體可用率：吸收多快多少）、BE（生體相等性：與原廠藥吸收比較）、反安慰劑效應。'
+      },
+      {
+        id: 'lin',
+        badge: '👵',
+        name: '林阿嬤',
+        role: '社區鄰居長輩｜三高預防保健與傾聽',
+        short: '同理傾聽與照護',
+        pos: new THREE.Vector3(-4.05, 0, 1.6),
+        interactPos: new THREE.Vector3(-2.65, 0, 1.65),
+        camOffset: new THREE.Vector3(2.45, 1.8, 2.4),
+        lookOffset: new THREE.Vector3(0, 0.98, 0),
+        question: '林阿嬤量完血壓卻欲言又止：「藥都有吃啦，但最近晚上腳有點腫、有時頭暈暈的……」下列哪種應對最符合黃藥師重視的執業特質？',
+        options: [
+          {
+            quality: 'best',
+            points: 100,
+            delta: { trust: 14, clinical: 10, business: 4 },
+            text: '耐心傾聽生活細節（飲食鹹度、作息、有無額外吃偏方中草藥），記錄血壓數據並用白話文提供衛教，必要時建議帶紀錄回診評估。',
+            feedback: '滿分表現！社區藥局是醫療最前線，聽懂長輩「沒說出口的生活習慣」，才能真正解決用藥與健康問題。'
+          },
+          {
+            quality: 'warn',
+            points: 45,
+            delta: { trust: 2, clinical: 4, business: 0 },
+            text: '確認藥袋名稱都沒包錯，回答「照醫師寫的吃就好，不舒服再去大醫院掛號」。',
+            feedback: '雖守住安全底線，卻錯失了協助記錄指標、篩檢交互作用與建立「社區健康靠山」陪伴感的機會。'
+          },
+          {
+            quality: 'bad',
+            points: 10,
+            delta: { trust: -8, clinical: -8, business: -2 },
+            text: '立刻推銷高單價循環保健食品，強調「買兩盒吃下去保證腳不會腫」。',
+            feedback: '未釐清病因就保證療效不僅違反專業倫理，還涉及保健食品廣告法規風險。'
+          },
+          {
+            quality: 'bad',
+            points: 0,
+            delta: { trust: -10, clinical: -4, business: -3 },
+            text: '擔心後面排隊久候，匆忙遞完藥袋就請林阿嬤先回家休息。',
+            feedback: '少了傾聽與陪伴，獨立藥局最深的護城河「在地溫度」就會慢慢流失。'
+          }
+        ],
+        note: '訪談重點：黃藥師最喜歡的業務是「深耕社區的預防保健與慢性病陪伴」，把病人當家人照顧。'
+      },
+      {
+        id: 'phone',
+        badge: '☎️',
+        name: '櫃檯電話',
+        role: '處方箋核對疑慮｜致電開方醫師策略',
+        short: '致電醫師三步驟',
+        pos: new THREE.Vector3(-0.35, 0, -2.55),
+        interactPos: new THREE.Vector3(-0.35, 0, -1.0),
+        camOffset: new THREE.Vector3(1.85, 1.85, 2.5),
+        lookOffset: new THREE.Vector3(0, 1.05, -0.35),
+        question: '核對處方時發現交互作用疑慮，需要致電開方醫師討論。依黃藥師的「溝通三步驟」，下列哪段對話策略最恰當？',
+        options: [
+          {
+            quality: 'best',
+            points: 100,
+            delta: { trust: 8, clinical: 14, business: 4 },
+            text: '先禮貌確認醫師方便通話 → 用「請教」代替「質疑」客觀說明疑慮 → 事先查妥現有同機轉替代藥品，直接提供選項供醫師決定。',
+            feedback: '完全符合核心原則：「以病人安全為共同目標，對事不對人，給予醫師台階下。」跨團隊效率最高！'
+          },
+          {
+            quality: 'warn',
+            points: 45,
+            delta: { trust: 0, clinical: 5, business: 0 },
+            text: '一接通就直接問：「醫師，這兩顆藥有交互作用耶，您是不是不小心開錯了？」',
+            feedback: '直接質疑容易讓醫師產生防衛心；改用「請教」並附上替代選項，溝通順暢度差很多。'
+          },
+          {
+            quality: 'bad',
+            points: 10,
+            delta: { trust: -6, clinical: -8, business: -2 },
+            text: '怕得罪診所不敢打電話，直接先給其中一顆藥，另一顆自行扣留不發。',
+            feedback: '未經確認擅自變更處方違反法規，也可能危及病人療程安全。'
+          },
+          {
+            quality: 'bad',
+            points: 0,
+            delta: { trust: -6, clinical: -4, business: -4 },
+            text: '讓病人自己拿處方箋走回診所問清楚，藥局完全不主動聯繫。',
+            feedback: '增加長輩往返負擔，也錯過展現藥師專業協作價值的時刻。'
+          }
+        ],
+        note: '訪談重點：致電醫師三步驟——確認時機 → 客觀請教 → 提供同機轉替代選項。'
+      },
+      {
+        id: 'wang',
+        badge: '💼',
+        name: '王小姐',
+        role: 'OTC 保健專櫃｜社區藥局收入結構',
+        short: '藥局三大營收結構',
+        pos: new THREE.Vector3(4.05, 0, -0.85),
+        interactPos: new THREE.Vector3(2.85, 0, -0.25),
+        camOffset: new THREE.Vector3(-1.95, 1.85, 2.7),
+        lookOffset: new THREE.Vector3(0.2, 1.0, -0.2),
+        question: '王小姐逛著保健食品貨架好奇問：「藥局光靠領健保處方箋就賺不少了吧，幹嘛還經營 OTC 跟居家照護？」哪種回答最貼近實務？',
+        options: [
+          {
+            quality: 'best',
+            points: 100,
+            delta: { trust: 8, clinical: 6, business: 14 },
+            text: '健保藥事服務費帶來穩定客流，但受總額與藥價調整影響、利潤固定；自費商品（OTC、保健品、醫材）才是毛利核心，再搭配居家照護、戒菸衛教與長照特約補助。',
+            feedback: '商業思維滿分！把三大支柱（健保穩定流、自費高毛利、專案加值服務）講得清楚透明。'
+          },
+          {
+            quality: 'warn',
+            points: 45,
+            delta: { trust: 0, clinical: 0, business: 5 },
+            text: '健保調劑利潤非常高，擺保健品跟銀髮用品只是讓店裡看起來熱鬧一點。',
+            feedback: '健保受總額與藥價調整影響，利潤其實相當固定，無法單獨支撐藥局成長。'
+          },
+          {
+            quality: 'bad',
+            points: 10,
+            delta: { trust: -4, clinical: -4, business: -6 },
+            text: '社區藥局不能申請戒菸衛教或長照特約補助，那些全部只有大醫院才能做。',
+            feedback: '恰好相反，社區藥局正是執行居家照護、戒菸衛教與長照特約的第一線據點。'
+          },
+          {
+            quality: 'bad',
+            points: 0,
+            delta: { trust: -8, clinical: -4, business: -6 },
+            text: '我們其實只靠強迫推銷昂貴商品活下去，健保慢箋完全沒用。',
+            feedback: '慢箋能帶來穩定回流客群與信任基礎，是帶動自費衛教與社區照護的重要入口。'
+          }
+        ],
+        note: '訪談重點：三大主要收入來源——健保調劑收入、自費商品銷售（OTC 與保健品）、專業服務與專案補助。'
+      },
+      {
+        id: 'fridge',
+        badge: '🧊',
+        name: '冷藏／管制櫃',
+        role: '庫存與健保行政｜藥師一日核心流程',
+        short: '庫存盤點與缺藥調貨',
+        pos: new THREE.Vector3(4.35, 0, -4.1),
+        interactPos: new THREE.Vector3(3.35, 0, -2.85),
+        camOffset: new THREE.Vector3(-2.1, 1.9, 2.8),
+        lookOffset: new THREE.Vector3(0.35, 1.15, -0.4),
+        question: '早晨開門盤點時，你發現冷藏櫃溫度異常升高，且某款慢箋降壓藥庫存快見底。依藥師每日核心流程，該怎麼處理最妥當？',
+        options: [
+          {
+            quality: 'best',
+            points: 100,
+            delta: { trust: 8, clinical: 12, business: 12 },
+            text: '每日落實盤點管制藥品、核對冷藏溫度與效期（異常立刻確認藥品保存並處理）；缺藥時主動聯繫聯盟或其他藥局調貨，避免病人斷藥。',
+            feedback: '標準一日核心流程！從品質把關到缺藥調撥，守住社區藥局的臨床安全與信任。'
+          },
+          {
+            quality: 'warn',
+            points: 45,
+            delta: { trust: -2, clinical: 2, business: 2 },
+            text: '先把降壓藥留著慢慢發，等明天業務來順便再請他檢查冰箱就好。',
+            feedback: '冷鏈溫度異常須即時處理評估效價風險，缺藥也應提前調貨避免中斷治療。'
+          },
+          {
+            quality: 'bad',
+            points: 10,
+            delta: { trust: -6, clinical: -8, business: -4 },
+            text: '覺得天天登記溫度和管制藥太瑣碎，月底要健保 VPN 申報再一次補填就好。',
+            feedback: '管制藥與冷鏈管理必須每日落實紀錄，補填會造成嚴重的法規與安全漏洞。'
+          },
+          {
+            quality: 'bad',
+            points: 0,
+            delta: { trust: -8, clinical: -6, business: -6 },
+            text: '遇缺藥就直接告訴病人以後去別家領，藥局不需要花時間跟同業調貨。',
+            feedback: '主動調貨是社區藥局維持忠誠度與解決大環境缺藥問題的關鍵優勢。'
+          }
+        ],
+        note: '訪談重點：四大工作流——藥物與庫存管理、健保行政與申報（VPN 上傳／核刪申覆）、社區照護與健康管理、門市營運與選品。'
+      },
+      {
+        id: 'huang',
+        badge: '🧑‍⚕️',
+        name: '黃榮貴 藥師',
+        role: '柏松藥局負責人・青年生技董事長',
+        short: '生技研發與法規把關',
+        pos: new THREE.Vector3(1.55, 0, -2.0),
+        interactPos: new THREE.Vector3(1.05, 0, -0.75),
+        camOffset: new THREE.Vector3(2.2, 1.85, 2.7),
+        lookOffset: new THREE.Vector3(0.15, 1.08, -0.2),
+        question: '身兼「青年生技董事長」與社區藥師，黃藥師認為「藥師身分」在跨界經營生技保健品公司時，最實質的幫助是什麼？',
+        options: [
+          {
+            quality: 'best',
+            points: 100,
+            delta: { trust: 10, clinical: 12, business: 12 },
+            text: '從第一線臨床需求出發設計真正有感的配方劑量、嚴守《藥事法》與《健康食品管理法》及廣告法規、用科學實證建立專業對話信賴，並以檢驗分辨良莠。',
+            feedback: '這就是「藥師的專業良心」！把臨床觀察、法規敏銳度與品質檢驗結合，正是跨界經營的長久護城河。'
+          },
+          {
+            quality: 'warn',
+            points: 45,
+            delta: { trust: -2, clinical: 2, business: 4 },
+            text: '只要名片印著藥師，就算廣告誇大寫出治癒疾病，法規上也會網開一面。',
+            feedback: '藥師反而對《藥事法》與廣告法規更須高度敏感，任何違規宣稱都會重創商譽與受罰。'
+          },
+          {
+            quality: 'bad',
+            points: 10,
+            delta: { trust: -6, clinical: -8, business: -6 },
+            text: '不需要聽取病人需求或做檢驗，市面上流行什麼就趕快盲目跟風推什麼。',
+            feedback: '保健食品良莠不齊，沒有檢驗與臨床劑量思考，很快就會被消費者與通路淘汰。'
+          },
+          {
+            quality: 'bad',
+            points: 0,
+            delta: { trust: -6, clinical: -4, business: -4 },
+            text: '藥師背景只適合待在調劑台，面對醫師或通路商沒有任何對話優勢。',
+            feedback: '第一線藥師恰恰最能以科學實證語言與醫師、通路藥師及民眾建立高度信賴感。'
+          }
+        ],
+        note: '訪談重點：藥師經營生技四大優勢——臨床需求出發研發、法規合規把關、專業對話能力、品質檢驗把關。'
+      },
+      {
+        id: 'intern',
+        badge: '🎓',
+        name: '藥學系實習生',
+        role: '大仁科大後輩｜經營模式與在校準備',
+        short: '聯盟優勢與在校修煉',
+        pos: new THREE.Vector3(0.45, 0, 1.9),
+        interactPos: new THREE.Vector3(-0.75, 0, 2.05),
+        camOffset: new THREE.Vector3(2.35, 1.8, 2.55),
+        lookOffset: new THREE.Vector3(0, 1.0, 0),
+        question: '學妹拿著平板問你：「想往社區藥局發展，『獨立、加入聯盟、連鎖加盟』怎麼選？現在在校要先做什麼準備？」哪項建議最貼近黃藥師的觀點？',
+        options: [
+          {
+            quality: 'best',
+            points: 100,
+            delta: { trust: 10, clinical: 10, business: 14 },
+            text: '「加入聯盟」兼顧高自主權與在地人情味（前台有個性），同時共享採購、缺藥調撥與數位工具（後台有資源）；在校要練白話文衛教、行銷／財務與 AI 思維，並關心健康公共事務。',
+            feedback: '「政治影響一切，尤其攸關國民健康與藥學相關等議題！」把專業翻譯力、跨界商業數位能力與公共視野一次補齊。'
+          },
+          {
+            quality: 'warn',
+            points: 45,
+            delta: { trust: 0, clinical: 4, business: 2 },
+            text: '只要把藥理與治療學背得滾瓜爛熟就夠了，行銷、財務、AI 和公共事務都不用理會。',
+            feedback: '藥局本身就是微型企業，光有專業沒有溝通翻譯、商業工具與政策敏感度會相當吃力。'
+          },
+          {
+            quality: 'bad',
+            points: 10,
+            delta: { trust: -4, clinical: -4, business: -6 },
+            text: '連鎖體系加盟免綁合約、零費用，而且藥師絕不輪調所以個人信任度最高。',
+            feedback: '事實上連鎖加盟需負擔加盟金、權利金與裝潢費，合約年限較長，且輪調頻繁較難累積個人深度信任。'
+          },
+          {
+            quality: 'bad',
+            points: 0,
+            delta: { trust: -4, clinical: -4, business: -6 },
+            text: '純獨立藥局單打獨鬥的議價力最強、數位轉型最輕鬆，完全不需要同業交流。',
+            feedback: '純獨立藥局自主權 100%，但在缺藥調貨、聯合採購與數位轉型門檻上面臨較大挑戰。'
+          }
+        ],
+        note: '訪談重點：三大經營模式比較與「前台有個性、後台有資源」策略；在校須培養白話文溝通力、商業與 AI 思維、關心公共事務。'
+      }
+    ];
+
+    const CAT_QUOTES = [
+      '呼嚕～「把病人當成家人照顧，是獨立藥局最深的護城河。」',
+      '喵～「藥理學要唸熟，還要翻譯成阿公阿嬤聽得懂的白話文！」',
+      '呼嚕嚕～「前台有個性、後台有資源，社區藥局就不怕單打獨鬥。」',
+      '喵嗚～「政治影響一切，記得多關心健康與藥學相關公共議題喔！」',
+      '呼嚕～「保健食品良莠不齊，只有專業檢驗能分辨良莠！」'
+    ];
+
+    // ==================== 2. 音效合成器 (Web Audio) ====================
+    let audioCtx = null;
+    let audioEnabled = true;
+
+    function ensureAudio() {
+      if (!audioEnabled) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, dur = 0.16, type = 'sine', vol = 0.08, delay = 0) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    const sfx = {
+      bell: () => { playTone(880, 0.35, 'triangle', 0.07, 0); playTone(1318, 0.45, 'sine', 0.06, 0.1); },
+      step: () => playTone(170, 0.05, 'triangle', 0.025, 0),
+      correct: () => {
+        playTone(523.25, 0.18, 'triangle', 0.08, 0);
+        playTone(659.25, 0.18, 'triangle', 0.08, 0.09);
+        playTone(783.99, 0.28, 'sine', 0.09, 0.18);
+      },
+      warn: () => { playTone(392, 0.16, 'triangle', 0.07, 0); playTone(349, 0.24, 'triangle', 0.06, 0.11); },
+      wrong: () => { playTone(233, 0.2, 'sawtooth', 0.04, 0); playTone(185, 0.28, 'triangle', 0.05, 0.11); },
+      meow: () => {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(790, now + 0.12);
+        osc.frequency.exponentialRampToValueAtTime(490, now + 0.32);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.08, now + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.36);
+      }
+    };
+
+    // ==================== 3. 遊戲狀態 ====================
+    const STORAGE_KEY = 'bosong_pharmacy_3d_best_v2';
+    const state = {
+      started: false,
+      score: 0,
+      bestScore: Number(localStorage.getItem(STORAGE_KEY) || 0),
+      streak: 0,
+      trust: 60,
+      clinical: 60,
+      business: 60,
+      doneIds: new Set(),
+      reviews: [],
+      catClicks: 0,
+      activeStation: null,
+      answeredCurrent: false,
+      cameraMode: 'follow' // 'follow' | 'dialog' | 'free'
+    };
+
+    // ==================== 4. 程式化材質與貼圖工廠 ====================
+    function makeToonRamp() {
+      // 4 階暖調手繪色帶 (RGBAFormat 確保 iOS Safari 與 Android WebGL2 完全相容)
+      const data = new Uint8Array([
+        138, 128, 122, 255,
+        186, 178, 168, 255,
+        228, 222, 212, 255,
+        255, 252, 246, 255
+      ]);
+      const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
+      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const TOON_RAMP = makeToonRamp();
+
+    function toonMat(color, opts = {}) {
+      return new THREE.MeshToonMaterial({
+        color,
+        gradientMap: TOON_RAMP,
+        ...opts
+      });
+    }
+
+    const OUTLINE_MAT = new THREE.MeshBasicMaterial({
+      color: 0x4b3629,
+      side: THREE.BackSide
+    });
+
+    function addOutline(mesh, thick = 0.045) {
+      const o = new THREE.Mesh(mesh.geometry, OUTLINE_MAT);
+      o.scale.set(1 + thick, 1 + thick, 1 + thick);
+      o.castShadow = false;
+      o.receiveShadow = false;
+      mesh.add(o);
+      return mesh;
+    }
+
+    function canvasTex(w, h, drawFn, repeat = null) {
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      if (repeat) {
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repeat[0], repeat[1]);
+      }
+      return tex;
+    }
+
+    function makeTerrazzoTex() {
+      return canvasTex(512, 512, (ctx, w, h) => {
+        ctx.fillStyle = '#ddd3c0';
+        ctx.fillRect(0, 0, w, h);
+        // 微淡地磚縫隙
+        ctx.strokeStyle = 'rgba(130,115,96,0.16)';
+        ctx.lineWidth = 3;
+        for (let i = 0; i <= w; i += 128) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+        }
+        const palette = ['#b7a892', '#f3ede0', '#9ea29e', '#c8a787', '#7f807d'];
+        for (let i = 0; i < 650; i++) {
+          ctx.fillStyle = palette[i % palette.length];
+          ctx.globalAlpha = 0.35 + (i % 5) * 0.08;
+          const x = Math.random() * w;
+          const y = Math.random() * h;
+          const r = 1.6 + Math.random() * 4.2;
+          ctx.beginPath();
+          ctx.ellipse(x, y, r, r * (0.5 + Math.random() * 0.6), Math.random() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }, [5, 4]);
+    }
+
+    function makeWoodTex(base = '#c49668', grain = '#9c6e44') {
+      return canvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = base;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = grain;
+        for (let i = 0; i < 34; i++) {
+          ctx.globalAlpha = 0.14 + Math.random() * 0.16;
+          ctx.lineWidth = 1.5 + Math.random() * 3;
+          const y = (i / 34) * h;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.bezierCurveTo(w * 0.3, y + Math.sin(i) * 8, w * 0.7, y - Math.cos(i) * 8, w, y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }, [2, 2]);
+    }
+
+    function makeBannerTex(bgTop, bgBot, title, sub, textColor = '#ffffff') {
+      return canvasTex(512, 128, (ctx, w, h) => {
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, bgTop);
+        grad.addColorStop(1, bgBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(8, 8, w - 16, h - 16);
+        ctx.fillStyle = textColor;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 44px "Noto Serif TC", "Microsoft JhengHei", sans-serif';
+        ctx.fillText(title, w / 2, sub ? 49 : 66);
+        if (sub) {
+          ctx.font = '500 20px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.fillText(sub, w / 2, 92);
+        }
+      });
+    }
+
+    function makeBagCharTex(ch) {
+      return canvasTex(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#f8f2e2';
+        ctx.fillRect(0, 0, w, h);
+        // 紙袋頂端紅邊與提把弧線
+        ctx.fillStyle = '#e7ddc6';
+        ctx.fillRect(0, 0, w, 16);
+        ctx.strokeStyle = '#c88875';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(w / 2, 14, 15, Math.PI, 0, false);
+        ctx.stroke();
+        ctx.fillStyle = '#405344';
+        ctx.font = '700 66px "Noto Serif TC", "Microsoft JhengHei", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ch, w / 2, 74);
+        ctx.strokeStyle = 'rgba(85,70,54,0.22)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(2, 2, w - 4, h - 4);
+      });
+    }
+
+    function makeFloralCardiganTex() {
+      return canvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#b98899';
+        ctx.fillRect(0, 0, w, h);
+        // 針織細橫紋
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        for (let y = 0; y < h; y += 8) ctx.fillRect(0, y, w, 2);
+        // 柔和小花點
+        const colors = ['#f9e7ee', '#e9d3a8', '#d3e2d3'];
+        for (let i = 0; i < 36; i++) {
+          const x = (i * 53) % w + 12;
+          const y = (Math.floor(i / 5) * 41) % h + 10;
+          ctx.fillStyle = colors[i % colors.length];
+          for (let p = 0; p < 5; p++) {
+            const a = (p / 5) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(x + Math.cos(a) * 5.2, y + Math.sin(a) * 5.2, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#f2c179';
+          ctx.beginPath();
+          ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }, [1.5, 1.5]);
+    }
+
+    function makeCatTableclothTex() {
+      return canvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#ebe2c9';
+        ctx.fillRect(0, 0, w, h);
+        // 格紋細底
+        ctx.strokeStyle = 'rgba(130,112,86,0.12)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= w; i += 32) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
+        }
+        // 可愛貓咪剪影（致敬實拍照片裡的桌巾！）
+        ctx.fillStyle = '#8b725b';
+        for (let y = 36; y < h; y += 72) {
+          for (let x = 36; x < w; x += 80) {
+            const ox = x + ((y % 144) ? 20 : -8);
+            ctx.beginPath(); ctx.arc(ox, y, 10, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(ox - 9, y - 5); ctx.lineTo(ox - 11, y - 16); ctx.lineTo(ox - 2, y - 9); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(ox + 9, y - 5); ctx.lineTo(ox + 11, y - 16); ctx.lineTo(ox + 2, y - 9); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(ox + 2, y + 15, 11, 9, 0.1, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }, [2, 2]);
+    }
+
+    function makeEyeTex(irisHex = '#4f3524', highlightBig = true) {
+      return canvasTex(128, 128, (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        // 眼白
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h / 2 + 4, 44, 48, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#fffdf8';
+        ctx.fill();
+        ctx.clip();
+        // 虹膜漸層
+        const g = ctx.createRadialGradient(w / 2, h / 2 + 6, 4, w / 2, h / 2 + 8, 36);
+        g.addColorStop(0, '#231711');
+        g.addColorStop(0.45, irisHex);
+        g.addColorStop(1, '#2f1f17');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h / 2 + 6, 30, 35, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 下半暖亮弧
+        ctx.fillStyle = 'rgba(255, 224, 178, 0.48)';
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h / 2 + 27, 20, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 上眼皮柔影
+        ctx.fillStyle = 'rgba(42, 28, 22, 0.25)';
+        ctx.fillRect(0, 0, w, h * 0.32);
+        // 雙高光
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(w / 2 - 12, h / 2 - 9, highlightBig ? 10 : 7, highlightBig ? 11 : 8, -0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(w / 2 + 13, h / 2 + 18, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        // 柔和深棕上睫毛
+        ctx.strokeStyle = '#38261c';
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2 + 16, 46, Math.PI * 1.13, Math.PI * 1.87);
+        ctx.stroke();
+        // 下眼緣淡描線
+        ctx.strokeStyle = 'rgba(72, 50, 38, 0.38)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(w / 2, h / 2 - 2, 43, Math.PI * 0.22, Math.PI * 0.78);
+        ctx.stroke();
+      });
+    }
+
+    function makeBlushTex() {
+      return canvasTex(64, 64, (ctx, w, h) => {
+        const g = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+        g.addColorStop(0, 'rgba(232, 128, 120, 0.58)');
+        g.addColorStop(1, 'rgba(232, 128, 120, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+    }
+
+    function makeShadowTex() {
+      return canvasTex(64, 64, (ctx, w, h) => {
+        const g = ctx.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2);
+        g.addColorStop(0, 'rgba(54, 40, 28, 0.38)');
+        g.addColorStop(1, 'rgba(54, 40, 28, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      });
+    }
+
+    function makeTabbyTex() {
+      return canvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#e89d4e';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#be6d2a';
+        for (let y = 16; y < h; y += 44) {
+          ctx.beginPath();
+          ctx.ellipse(w * 0.25, y, 52, 10, 0.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(w * 0.75, y + 18, 48, 9, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#fff5e3';
+        ctx.fillRect(0, h * 0.72, w, h * 0.28);
+      });
+    }
+
+    function makePosterTex(bg, title, line1, line2, accent) {
+      return canvasTex(256, 320, (ctx, w, h) => {
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = accent;
+        ctx.fillRect(0, 0, w, 66);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '700 28px "Noto Serif TC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, w / 2, 43);
+        ctx.fillStyle = '#3d3026';
+        ctx.font = '600 20px "Noto Sans TC", sans-serif';
+        ctx.fillText(line1, w / 2, 128);
+        ctx.font = '500 17px "Noto Sans TC", sans-serif';
+        ctx.fillStyle = '#5c4d40';
+        ctx.fillText(line2, w / 2, 168);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(w / 2, 240, 38, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = accent;
+        ctx.fillRect(w / 2 - 7, 218, 14, 44);
+        ctx.fillRect(w / 2 - 22, 233, 44, 14);
+      });
+    }
+
+    const SHADOW_TEX = makeShadowTex();
+    const BLUSH_TEX = makeBlushTex();
+    const EYE_CACHE = {};
+    function getEyeTex(hex) {
+      if (!EYE_CACHE[hex]) EYE_CACHE[hex] = makeEyeTex(hex);
+      return EYE_CACHE[hex];
+    }
+
+    function makeContactShadow(r = 0.55) {
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(r * 2, r * 2),
+        new THREE.MeshBasicMaterial({ map: SHADOW_TEX, transparent: true, depthWrite: false })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.015;
+      return m;
+    }
+
+    // ==================== 5. 豐富 3D 人物建模工廠 ====================
+    function makePleatedSkirt(topR, botR, height, pleats, color) {
+      const geom = new THREE.CylinderGeometry(topR, botR, height, 36, 4, false);
+      const pos = geom.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        const t = 1 - (y + height / 2) / height; // 0 top -> 1 bottom
+        if (t > 0.08) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          const a = Math.atan2(z, x);
+          const wave = Math.sin(a * pleats) * 0.022 * t;
+          const r = Math.hypot(x, z);
+          if (r > 0.01) {
+            pos.setX(i, (x / r) * (r + wave));
+            pos.setZ(i, (z / r) * (r + wave));
+          }
+        }
+      }
+      geom.computeVertexNormals();
+      const mesh = new THREE.Mesh(geom, toonMat(color));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return addOutline(mesh, 0.032);
+    }
+
+    function makeLatheOutfit(pts, color, opts = {}) {
+      const vecs = pts.map(([x, y]) => new THREE.Vector2(Math.max(0.004, x), y));
+      const g = new THREE.LatheGeometry(vecs, 24);
+      const m = new THREE.Mesh(g, toonMat(color, opts));
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return addOutline(m, opts.outline || 0.032);
+    }
+
+    function makeGlasses(frameColor = 0x4b4038, radius = 0.082) {
+      const grp = new THREE.Group();
+      const frameMat = toonMat(frameColor);
+      const lensMat = new THREE.MeshPhysicalMaterial({
+        color: 0xeef6ff,
+        transparent: true,
+        opacity: 0.28,
+        roughness: 0.1
+      });
+      [-0.095, 0.095].forEach((sx) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.011, 8, 22), frameMat);
+        ring.position.set(sx, 0, 0);
+        grp.add(ring);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(radius - 0.005, 18), lensMat);
+        lens.position.set(sx, 0, 0.002);
+        grp.add(lens);
+        // 鏡腳
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.28, 6), frameMat);
+        arm.rotation.x = Math.PI / 2;
+        arm.position.set(sx + (sx > 0 ? radius : -radius), 0.005, -0.14);
+        grp.add(arm);
+      });
+      const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.05, 6), frameMat);
+      bridge.rotation.z = Math.PI / 2;
+      bridge.position.set(0, 0.01, 0);
+      grp.add(bridge);
+      return grp;
+    }
+
+    function buildCurvedLock(pts, radius, color) {
+      const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+      const geo = new THREE.TubeGeometry(curve, 12, radius, 8, false);
+      const m = new THREE.Mesh(geo, toonMat(color));
+      m.castShadow = true;
+      return addOutline(m, 0.036);
+    }
+
+    function buildHand(skinColor) {
+      const hand = new THREE.Group();
+      const palm = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), toonMat(skinColor)), 0.04);
+      palm.scale.set(0.95, 1.05, 0.72);
+      hand.add(palm);
+      const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, 0.03, 4, 6), toonMat(skinColor));
+      thumb.position.set(0.045, 0.0, 0.025);
+      thumb.rotation.z = -0.6;
+      hand.add(thumb);
+      return hand;
+    }
+
+    function buildShoe(upperColor, soleColor = 0xf4efe4) {
+      const g = new THREE.Group();
+      const sole = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.045, 0.25, 2, 0.015), toonMat(soleColor));
+      sole.position.set(0, 0.022, 0.045);
+      g.add(sole);
+      const upper = addOutline(new THREE.Mesh(new RoundedBoxGeometry(0.132, 0.095, 0.22, 3, 0.04), toonMat(upperColor)), 0.03);
+      upper.position.set(0, 0.075, 0.038);
+      upper.castShadow = true;
+      g.add(upper);
+      const toe = new THREE.Mesh(new THREE.SphereGeometry(0.064, 12, 10), toonMat(upperColor));
+      toe.scale.set(1.0, 0.72, 1.08);
+      toe.position.set(0, 0.068, 0.115);
+      g.add(toe);
+      return g;
+    }
+
+    function buildCharacter(cfg) {
+      const root = new THREE.Group();
+      const scale = cfg.scale || 1.0;
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+      root.add(makeContactShadow(0.46 * scale));
+
+      const skin = cfg.skin || 0xf7d7bc;
+      const skinMat = toonMat(skin);
+      const eyeColor = cfg.eyeColor || '#4f3524';
+      const hairColor = cfg.hairColor || 0x3b2c25;
+
+      // 雙腿與鞋子
+      const hipY = 0.68;
+      const legMat = toonMat(cfg.pantsColor || 0x3f4c5a);
+      const leftHip = new THREE.Group(); leftHip.position.set(-0.11, hipY, 0);
+      const rightHip = new THREE.Group(); rightHip.position.set(0.11, hipY, 0);
+
+      [leftHip, rightHip].forEach((hip) => {
+        const legGeom = new THREE.CylinderGeometry(0.078, 0.064, 0.56, 12);
+        const leg = addOutline(new THREE.Mesh(legGeom, legMat), 0.036);
+        leg.position.y = -0.28;
+        leg.castShadow = true;
+        hip.add(leg);
+        const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.014, 6, 14), toonMat(cfg.cuffColor || cfg.pantsColor || 0x3f4c5a));
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.y = -0.54;
+        hip.add(cuff);
+        const shoe = buildShoe(cfg.shoeColor || 0xf2eee6, cfg.soleColor || 0xded5c5);
+        shoe.position.set(0, -0.66, 0);
+        hip.add(shoe);
+        bodyPivot.add(hip);
+      });
+
+      // 軀幹與服裝層次
+      const torso = new THREE.Group();
+      torso.position.set(0, hipY, 0);
+      bodyPivot.add(torso);
+
+      const shirtColor = cfg.shirtColor || 0x7eb8a1;
+      const upperBody = makeLatheOutfit([
+        [0.01, 0.0],
+        [0.21, 0.04],
+        [0.20, 0.24],
+        [0.245, 0.48],
+        [0.18, 0.60],
+        [0.08, 0.64]
+      ], shirtColor, cfg.shirtTex ? { map: cfg.shirtTex } : {});
+      torso.add(upperBody);
+
+      // 特殊外衣／裙擺
+      if (cfg.style === 'labcoat' || cfg.style === 'shortcoat') {
+        const coatLen = cfg.style === 'shortcoat' ? -0.14 : -0.32;
+        const coat = makeLatheOutfit([
+          [0.01, coatLen],
+          [0.285, coatLen + 0.02],
+          [0.248, 0.08],
+          [0.245, 0.34],
+          [0.268, 0.50],
+          [0.175, 0.60],
+          [0.09, 0.635]
+        ], 0xfbf8f1);
+        coat.scale.set(1.02, 1.0, 0.9);
+        torso.add(coat);
+        // 胸前內衫露出 V 區
+        const vShirt = new THREE.Mesh(
+          new THREE.ConeGeometry(0.11, 0.34, 3),
+          toonMat(shirtColor)
+        );
+        vShirt.rotation.x = Math.PI;
+        vShirt.position.set(0, 0.46, 0.205);
+        torso.add(vShirt);
+        // 左右翻領
+        [-1, 1].forEach((s) => {
+          const lapel = new THREE.Mesh(new RoundedBoxGeometry(0.085, 0.26, 0.035, 2, 0.01), toonMat(0xffffff));
+          lapel.position.set(s * 0.095, 0.47, 0.205);
+          lapel.rotation.z = s * -0.28;
+          lapel.rotation.y = s * -0.22;
+          torso.add(lapel);
+        });
+        // 鈕扣列
+        [0.22, 0.08, -0.05].forEach((by) => {
+          const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.015, 10), toonMat(0xcfbca0));
+          btn.rotation.x = Math.PI / 2;
+          btn.position.set(0, by, 0.238);
+          torso.add(btn);
+        });
+        // 左胸口袋＋彩色原子筆
+        const pocket = new THREE.Mesh(new RoundedBoxGeometry(0.095, 0.095, 0.025, 2, 0.008), toonMat(0xf0eadc));
+        pocket.position.set(0.115, 0.36, 0.222);
+        torso.add(pocket);
+        [0x4f7fa3, 0xc75c5c].forEach((pc, idx) => {
+          const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 6), toonMat(pc));
+          pen.position.set(0.095 + idx * 0.025, 0.425, 0.225);
+          pen.rotation.z = 0.06 * (idx === 0 ? 1 : -1);
+          torso.add(pen);
+        });
+        // 藥師吊牌
+        const strap = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.009, 6, 18), toonMat(cfg.lanyardColor || 0x4f7f67));
+        strap.rotation.x = 1.15;
+        strap.position.set(0, 0.50, 0.08);
+        torso.add(strap);
+        const badge = new THREE.Mesh(new RoundedBoxGeometry(0.068, 0.086, 0.012, 2, 0.004), toonMat(0xfffdf8));
+        badge.position.set(-0.075, 0.31, 0.228);
+        torso.add(badge);
+        const badgeTop = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.022, 0.014), toonMat(0x5b8670));
+        badgeTop.position.set(-0.075, 0.342, 0.229);
+        torso.add(badgeTop);
+      }
+
+      if (cfg.style === 'vest') {
+        // 陳阿伯針織背心＋白襯衫領＋皮帶
+        const vest = makeLatheOutfit([
+          [0.01, -0.02],
+          [0.23, 0.01],
+          [0.225, 0.22],
+          [0.255, 0.48],
+          [0.165, 0.58]
+        ], cfg.vestColor || 0xb59c76);
+        torso.add(vest);
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.028, 8, 18), toonMat(0xf8f4ec));
+        collar.rotation.x = Math.PI / 2 - 0.1;
+        collar.position.set(0, 0.59, 0.02);
+        torso.add(collar);
+        [0.15, 0.29, 0.42].forEach((by) => {
+          const btn = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), toonMat(0x5e4a35));
+          btn.position.set(0, by, 0.232);
+          torso.add(btn);
+        });
+      }
+
+      if (cfg.style === 'cardigan') {
+        // 林阿嬤碎花針織衫＋百褶長裙
+        const cardi = makeLatheOutfit([
+          [0.01, 0.04],
+          [0.24, 0.05],
+          [0.232, 0.28],
+          [0.255, 0.50],
+          [0.155, 0.60]
+        ], 0xffffff, { map: makeFloralCardiganTex() });
+        torso.add(cardi);
+        const skirt = makePleatedSkirt(0.21, 0.35, 0.58, 12, cfg.skirtColor || 0x5c465d);
+        skirt.position.set(0, -0.22, 0);
+        torso.add(skirt);
+        const creamTop = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.22, 3), toonMat(0xfcf4e4));
+        creamTop.rotation.x = Math.PI;
+        creamTop.position.set(0, 0.49, 0.20);
+        torso.add(creamTop);
+      }
+
+      if (cfg.style === 'blazer') {
+        // 王小姐焦糖風衣外套＋百褶裙
+        const blazer = makeLatheOutfit([
+          [0.01, -0.10],
+          [0.25, -0.08],
+          [0.205, 0.16],
+          [0.24, 0.48],
+          [0.15, 0.59]
+        ], cfg.coatColor || 0xb78458);
+        torso.add(blazer);
+        const skirt = makePleatedSkirt(0.20, 0.31, 0.44, 14, cfg.skirtColor || 0xeae0cd);
+        skirt.position.set(0, -0.20, 0);
+        torso.add(skirt);
+        const belt = new THREE.Mesh(new THREE.TorusGeometry(0.212, 0.02, 8, 22), toonMat(0x6e4c30));
+        belt.rotation.x = Math.PI / 2;
+        belt.position.set(0, 0.15, 0);
+        torso.add(belt);
+        const buckle = new THREE.Mesh(new RoundedBoxGeometry(0.06, 0.048, 0.022, 2, 0.006), toonMat(0xe7c16d));
+        buckle.position.set(0, 0.15, 0.222);
+        torso.add(buckle);
+        // 簡約領口白上衣
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 3), toonMat(0xfef9f0));
+        inner.rotation.x = Math.PI;
+        inner.position.set(0, 0.47, 0.2);
+        torso.add(inner);
+      }
+
+      if (cfg.style === 'student') {
+        // 實習生襯衫＋腰帶＋後背包
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.025, 8, 18), toonMat(0xffffff));
+        collar.rotation.x = Math.PI / 2 - 0.12;
+        collar.position.set(0, 0.60, 0.01);
+        torso.add(collar);
+        const belt = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.02, 8, 22), toonMat(0x523f2f));
+        belt.rotation.x = Math.PI / 2;
+        belt.position.set(0, 0.03, 0);
+        torso.add(belt);
+        // 背包
+        const pack = new THREE.Group();
+        pack.position.set(0, 0.30, -0.25);
+        const bag = addOutline(new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.39, 0.18, 3, 0.06), toonMat(0x425b78)), 0.03);
+        bag.castShadow = true;
+        pack.add(bag);
+        const frontPkt = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.17, 0.06, 2, 0.03), toonMat(0x537091));
+        frontPkt.position.set(0, -0.07, -0.095);
+        pack.add(frontPkt);
+        const charm = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 10), toonMat(0xf2c95e));
+        charm.position.set(0.11, -0.06, -0.145);
+        pack.add(charm);
+        torso.add(pack);
+        [-0.14, 0.14].forEach((sx) => {
+          const strap = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.018, 6, 16, Math.PI), toonMat(0x3a4f67));
+          strap.rotation.y = Math.PI / 2;
+          strap.rotation.x = -0.3;
+          strap.position.set(sx, 0.42, 0);
+          torso.add(strap);
+        });
+      }
+
+      // 手臂（分上下臂＋袖口＋手掌）
+      const sleeveColor = cfg.sleeveColor || (cfg.style === 'labcoat' || cfg.style === 'shortcoat' ? 0xfbf8f1 : shirtColor);
+      const isShort = cfg.style === 'shortcoat' || cfg.shortSleeve;
+      const leftArm = new THREE.Group(); leftArm.position.set(-0.265, 0.52, 0);
+      const rightArm = new THREE.Group(); rightArm.position.set(0.265, 0.52, 0);
+      [leftArm, rightArm].forEach((arm, idx) => {
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 10), toonMat(sleeveColor));
+        arm.add(shoulder);
+        const upper = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.064, isShort ? 0.20 : 0.27, 12), toonMat(sleeveColor)), 0.034);
+        upper.position.y = isShort ? -0.10 : -0.135;
+        upper.castShadow = true;
+        arm.add(upper);
+
+        const fore = new THREE.Group();
+        fore.position.y = isShort ? -0.20 : -0.26;
+        const lowerMat = isShort ? skinMat : toonMat(sleeveColor);
+        const lower = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.052, 0.24, 10), lowerMat), 0.034);
+        lower.position.y = -0.12;
+        lower.castShadow = true;
+        fore.add(lower);
+
+        const hand = buildHand(skin);
+        hand.position.y = -0.245;
+        fore.add(hand);
+        arm.add(fore);
+        arm.userData.fore = fore;
+        arm.rotation.z = idx === 0 ? 0.14 : -0.14;
+        torso.add(arm);
+      });
+
+      // 脖子與頭部
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.078, 0.12, 12), skinMat);
+      neck.position.set(0, 0.67, 0);
+      torso.add(neck);
+
+      const head = new THREE.Group();
+      head.position.set(0, 0.90, 0.01);
+      torso.add(head);
+
+      const skull = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.285, 24, 20), skinMat), 0.032);
+      skull.scale.set(1.03, 0.98, 0.96);
+      skull.castShadow = true;
+      head.add(skull);
+
+      // 小巧耳朵與耳飾
+      [-0.285, 0.285].forEach((ex) => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 10), skinMat);
+        ear.scale.set(0.55, 0.95, 0.72);
+        ear.position.set(ex, -0.02, -0.01);
+        head.add(ear);
+        if (cfg.earrings) {
+          const gem = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), toonMat(cfg.earrings));
+          gem.position.set(ex + (ex > 0 ? 0.01 : -0.01), -0.065, 0.01);
+          head.add(gem);
+        }
+      });
+
+      // 小巧立體鼻子
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), toonMat(cfg.noseColor || 0xeec3a3));
+      nose.scale.set(0.9, 0.78, 1.15);
+      nose.position.set(0, -0.035, 0.278);
+      head.add(nose);
+
+      // 高解析度眼睛（可眨眼）
+      const eyeTex = getEyeTex(eyeColor);
+      const eyeMat = new THREE.MeshBasicMaterial({ map: eyeTex, transparent: true, depthWrite: false });
+      const eyes = [];
+      [-0.102, 0.102].forEach((ex, idx) => {
+        const e = new THREE.Mesh(new THREE.PlaneGeometry(0.118, 0.126), eyeMat);
+        e.position.set(ex, 0.015, 0.258);
+        e.rotation.y = idx === 0 ? -0.22 : 0.22;
+        e.rotation.x = -0.04;
+        head.add(e);
+        eyes.push(e);
+      });
+
+      // 腮紅
+      const blushMat = new THREE.MeshBasicMaterial({ map: BLUSH_TEX, transparent: true, depthWrite: false });
+      [-0.165, 0.165].forEach((bx, idx) => {
+        const bl = new THREE.Mesh(new THREE.PlaneGeometry(0.105, 0.072), blushMat);
+        bl.position.set(bx, -0.055, 0.236);
+        bl.rotation.y = idx === 0 ? -0.45 : 0.45;
+        head.add(bl);
+      });
+
+      // 眉毛（依個性調整）
+      const browTilt = cfg.browTilt ?? 0.06;
+      const browMat = toonMat(cfg.browColor || hairColor);
+      [-0.102, 0.102].forEach((bx, idx) => {
+        const brow = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.058, 4, 6), browMat);
+        brow.rotation.z = Math.PI / 2 + (idx === 0 ? browTilt : -browTilt);
+        brow.position.set(bx, 0.098, 0.252);
+        brow.rotation.y = idx === 0 ? -0.2 : 0.2;
+        head.add(brow);
+      });
+
+      // 柔和微笑嘴型
+      const mouthCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.045, -0.108, 0.253),
+        new THREE.Vector3(0, cfg.smileDeep ? -0.125 : -0.12, 0.264),
+        new THREE.Vector3(0.045, -0.108, 0.253)
+      ]);
+      const mouth = new THREE.Mesh(new THREE.TubeGeometry(mouthCurve, 8, 0.0085, 6, false), toonMat(0x7c4a3d));
+      head.add(mouth);
+
+      // 鬍子（陳阿伯）
+      if (cfg.mustache) {
+        const mMat = toonMat(0xbdb6ac);
+        [-0.036, 0.036].forEach((mx, idx) => {
+          const ms = new THREE.Mesh(new THREE.CapsuleGeometry(0.015, 0.042, 4, 6), mMat);
+          ms.rotation.z = Math.PI / 2 + (idx === 0 ? 0.25 : -0.25);
+          ms.position.set(mx, -0.075, 0.264);
+          head.add(ms);
+        });
+      }
+
+      // 眼鏡
+      if (cfg.glasses) {
+        const gl = makeGlasses(cfg.glassesColor || 0x4b4038);
+        gl.position.set(0, 0.015, 0.275);
+        head.add(gl);
+      }
+
+      // 多層次吉卜力髮型
+      const hairGrp = new THREE.Group();
+      const cap = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.304, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.63), toonMat(hairColor)), 0.026);
+      cap.position.set(0, 0.035, -0.022);
+      cap.rotation.x = -0.22;
+      hairGrp.add(cap);
+
+      // 瀏海與髮束
+      const bangOffsets = [-0.14, -0.05, 0.04, 0.13];
+      bangOffsets.forEach((bx, i) => {
+        const curveLock = buildCurvedLock([
+          [bx, 0.25, 0.11],
+          [bx * 1.12, 0.175, 0.26],
+          [bx * 1.05 + (i % 2 === 0 ? -0.02 : 0.02), 0.095, 0.285]
+        ], 0.044 - (i % 2) * 0.006, hairColor);
+        hairGrp.add(curveLock);
+      });
+
+      let swayHair = null;
+      if (cfg.hairStyle === 'bun') {
+        // 銀髮波浪捲髻＋玉簪
+        const bun = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), toonMat(hairColor)), 0.035);
+        bun.position.set(0, 0.09, -0.32);
+        hairGrp.add(bun);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), toonMat(hairColor));
+          puff.position.set(Math.cos(a) * 0.21, 0.03 + Math.sin(a) * 0.09, -0.22);
+          hairGrp.add(puff);
+        }
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.006, 0.34, 6), toonMat(0x63a688));
+        pin.rotation.z = 1.25;
+        pin.position.set(0.02, 0.11, -0.33);
+        hairGrp.add(pin);
+        const jade = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), toonMat(0x7ec29f));
+        jade.position.set(-0.15, 0.06, -0.33);
+        hairGrp.add(jade);
+      } else if (cfg.hairStyle === 'bob') {
+        // 俐落波波頭＋金色髮夾
+        [-1, 1].forEach((s) => {
+          hairGrp.add(buildCurvedLock([
+            [s * 0.25, 0.12, 0.06],
+            [s * 0.30, -0.05, 0.05],
+            [s * 0.24, -0.21, 0.08]
+          ], 0.072, hairColor));
+        });
+        const backBob = addOutline(new THREE.Mesh(new RoundedBoxGeometry(0.56, 0.36, 0.28, 3, 0.12), toonMat(hairColor)), 0.026);
+        backBob.position.set(0, -0.06, -0.17);
+        hairGrp.add(backBob);
+        const clip = new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.022, 0.02, 2, 0.006), toonMat(0xecc25b));
+        clip.position.set(0.16, 0.135, 0.255);
+        clip.rotation.z = -0.3;
+        hairGrp.add(clip);
+      } else if (cfg.hairStyle === 'ponytail') {
+        // 高馬尾＋薄荷髮圈（動態搖擺）
+        swayHair = new THREE.Group();
+        swayHair.position.set(0, 0.17, -0.26);
+        const scrunchie = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.026, 8, 16), toonMat(0x88c0a8));
+        swayHair.add(scrunchie);
+        const tail = buildCurvedLock([
+          [0, 0.0, -0.02],
+          [0, -0.08, -0.16],
+          [0, -0.28, -0.19],
+          [0, -0.44, -0.12]
+        ], 0.088, hairColor);
+        swayHair.add(tail);
+        hairGrp.add(swayHair);
+        [-1, 1].forEach((s) => {
+          hairGrp.add(buildCurvedLock([
+            [s * 0.23, 0.12, 0.11],
+            [s * 0.26, -0.02, 0.14],
+            [s * 0.22, -0.13, 0.16]
+          ], 0.04, hairColor));
+        });
+      } else if (cfg.hairStyle === 'ahoge') {
+        // 玩家蓬鬆短髮＋俏皮呆毛
+        const backVol = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 12), toonMat(hairColor));
+        backVol.position.set(0, 0.02, -0.09);
+        hairGrp.add(backVol);
+        const ahoge = buildCurvedLock([
+          [0, 0.29, 0.03],
+          [0.05, 0.39, 0.05],
+          [0.12, 0.35, 0.07]
+        ], 0.022, hairColor);
+        hairGrp.add(ahoge);
+      } else {
+        // 自然紳士分線短髮（含灰白鬢角選項）
+        const backVol = new THREE.Mesh(new THREE.SphereGeometry(0.275, 16, 12), toonMat(hairColor));
+        backVol.position.set(0, 0.03, -0.08);
+        hairGrp.add(backVol);
+        if (cfg.silverTemples) {
+          [-0.25, 0.25].forEach((tx) => {
+            const tm = new THREE.Mesh(new RoundedBoxGeometry(0.05, 0.14, 0.11, 2, 0.02), toonMat(0xb9b4ab));
+            tm.position.set(tx, -0.01, 0.02);
+            hairGrp.add(tm);
+          });
+        }
+      }
+      head.add(hairGrp);
+
+      // 角色專屬道具
+      const prop = cfg.prop;
+      if (prop === 'clipboard') {
+        const board = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.30, 0.024, 2, 0.008), toonMat(0xa9794c));
+        const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.008), toonMat(0xfffdf6));
+        sheet.position.set(0, -0.01, 0.015);
+        board.add(sheet);
+        board.position.set(0.02, -0.25, 0.10);
+        board.rotation.set(-0.9, 0.2, 0);
+        rightArm.userData.fore.add(board);
+        rightArm.rotation.x = -0.45;
+        rightArm.userData.fore.rotation.x = -0.65;
+      } else if (prop === 'tablet') {
+        const tab = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.18, 0.016, 2, 0.006), toonMat(0x3a404a));
+        const scr = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 0.006), toonMat(0xd4ede4));
+        scr.position.z = 0.01;
+        tab.add(scr);
+        tab.position.set(0, -0.24, 0.09);
+        tab.rotation.set(-1.1, 0, 0);
+        leftArm.userData.fore.add(tab);
+        leftArm.rotation.x = -0.48;
+        leftArm.userData.fore.rotation.x = -0.68;
+        // 手錶
+        const watch = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 6, 14), toonMat(0x2d2926));
+        watch.rotation.x = Math.PI / 2;
+        watch.position.y = -0.19;
+        leftArm.userData.fore.add(watch);
+      } else if (prop === 'cane') {
+        // 拐杖
+        const caneGrp = new THREE.Group();
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.015, 0.88, 8), toonMat(0x7c502b));
+        shaft.position.y = -0.44;
+        caneGrp.add(shaft);
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 8, 12, Math.PI), toonMat(0x5b371b));
+        handle.position.set(0, 0, -0.06);
+        handle.rotation.y = Math.PI / 2;
+        caneGrp.add(handle);
+        caneGrp.position.set(0, -0.24, 0.08);
+        caneGrp.rotation.x = 0.25;
+        rightArm.userData.fore.add(caneGrp);
+        rightArm.rotation.x = -0.35;
+        // 環保袋
+        const tote = addOutline(new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.28, 0.11, 2, 0.03), toonMat(0x7d9b7c)), 0.03);
+        tote.position.set(0, -0.38, 0);
+        leftArm.userData.fore.add(tote);
+        const slip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.02), toonMat(0xfefbf2));
+        slip.position.set(0.02, -0.23, 0.01);
+        slip.rotation.z = 0.14;
+        leftArm.userData.fore.add(slip);
+      } else if (prop === 'basket') {
+        // 林阿嬤藤籃＋青菜＋藥袋
+        const basket = new THREE.Group();
+        const tub = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.125, 0.22, 16), toonMat(0xc59a5d)), 0.03);
+        basket.add(tub);
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.016, 8, 16, Math.PI), toonMat(0x9e743c));
+        hoop.position.y = 0.11;
+        basket.add(hoop);
+        const leaf1 = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.22, 7), toonMat(0x5f9a4f));
+        leaf1.position.set(-0.04, 0.14, 0);
+        leaf1.rotation.z = 0.3;
+        basket.add(leaf1);
+        const leaf2 = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 7), toonMat(0x88b96a));
+        leaf2.position.set(0.05, 0.12, 0.03);
+        leaf2.rotation.z = -0.32;
+        basket.add(leaf2);
+        const pillBag = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.15, 0.02), toonMat(0xf9f3e2));
+        pillBag.position.set(0.02, 0.14, -0.04);
+        pillBag.rotation.z = -0.15;
+        basket.add(pillBag);
+        basket.position.set(-0.05, -0.30, 0.08);
+        leftArm.userData.fore.add(basket);
+        leftArm.rotation.x = -0.3;
+        leftArm.userData.fore.rotation.x = -0.8;
+      } else if (prop === 'handbag') {
+        // 王小姐斜背包＋手機
+        const bag = addOutline(new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.18, 0.08, 3, 0.03), toonMat(0xf1e5d2)), 0.03);
+        bag.position.set(-0.24, 0.11, 0.04);
+        bag.rotation.y = 0.35;
+        torso.add(bag);
+        const gold = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.025, 0.02), toonMat(0xe5bf5c));
+        gold.position.set(-0.28, 0.125, 0.075);
+        torso.add(gold);
+        const phone = new THREE.Mesh(new RoundedBoxGeometry(0.068, 0.13, 0.014, 2, 0.004), toonMat(0x2d3038));
+        phone.position.set(0, -0.24, 0.06);
+        phone.rotation.x = -0.95;
+        rightArm.userData.fore.add(phone);
+        rightArm.rotation.x = -0.5;
+        rightArm.userData.fore.rotation.x = -0.7;
+      } else if (prop === 'textbook') {
+        // 實習生《藥理學》厚課本
+        const book = addOutline(new THREE.Mesh(new RoundedBoxGeometry(0.25, 0.31, 0.065, 2, 0.01), toonMat(0x557b88)), 0.025);
+        const cover = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.008), toonMat(0xf8f1e0));
+        cover.position.set(0, 0.06, 0.035);
+        book.add(cover);
+        book.position.set(-0.02, -0.18, 0.16);
+        book.rotation.set(-0.4, 0.3, -0.12);
+        leftArm.userData.fore.add(book);
+        leftArm.rotation.x = -0.55;
+        leftArm.userData.fore.rotation.x = -0.65;
+      }
+
+      if (cfg.postureTilt) {
+        torso.rotation.x = cfg.postureTilt;
+      }
+
+      root.scale.setScalar(scale);
+      root.userData = {
+        bodyPivot, torso, head, leftArm, rightArm, leftHip, rightHip,
+        eyes, swayHair,
+        blinkTimer: 1.5 + Math.random() * 3.5,
+        phase: Math.random() * Math.PI * 2,
+        bounce: 0
+      };
+      return root;
+    }
+
+    // ==================== 6. 條紋橘貓與座位同學 ====================
+    function buildCat() {
+      const cat = new THREE.Group();
+      const furTex = makeTabbyTex();
+      const furMat = toonMat(0xffffff, { map: furTex });
+      const cushion = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.46, 0.10, 20), toonMat(0x7c9783)), 0.025);
+      cushion.position.y = 0.05;
+      cushion.receiveShadow = true;
+      cat.add(cushion);
+
+      const bodyGrp = new THREE.Group();
+      bodyGrp.position.y = 0.19;
+      cat.add(bodyGrp);
+
+      const body = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), furMat), 0.032);
+      body.scale.set(0.95, 0.78, 1.28);
+      body.castShadow = true;
+      bodyGrp.add(body);
+
+      const head = new THREE.Group();
+      head.position.set(0, 0.14, 0.25);
+      const cranium = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 14), furMat), 0.035);
+      cranium.scale.set(1.12, 0.94, 0.95);
+      head.add(cranium);
+      // 貓耳＋粉紅內耳
+      [-0.105, 0.105].forEach((ex, i) => {
+        const ear = addOutline(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.12, 4), toonMat(0xd9873d)), 0.035);
+        ear.position.set(ex, 0.145, 0.0);
+        ear.rotation.z = i === 0 ? 0.28 : -0.28;
+        ear.rotation.y = 0.78;
+        head.add(ear);
+        const inner = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.075, 4), toonMat(0xf4b6b0));
+        inner.position.set(ex, 0.14, 0.022);
+        inner.rotation.z = i === 0 ? 0.28 : -0.28;
+        inner.rotation.y = 0.78;
+        head.add(inner);
+      });
+      // 貓眼
+      const catEyeMat = toonMat(0x2a241b);
+      [-0.06, 0.06].forEach((ex) => {
+        const ce = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), catEyeMat);
+        ce.position.set(ex, 0.02, 0.148);
+        head.add(ce);
+        const glint = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 6), toonMat(0xffffff));
+        glint.position.set(ex - 0.006, 0.028, 0.166);
+        head.add(glint);
+      });
+      const catNose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), toonMat(0xe59090));
+      catNose.position.set(0, -0.018, 0.162);
+      head.add(catNose);
+      // 紅項圈與金鈴鐺
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.02, 8, 18), toonMat(0xb94a42));
+      collar.rotation.x = Math.PI / 2 - 0.2;
+      collar.position.set(0, -0.10, -0.04);
+      head.add(collar);
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), toonMat(0xf2cb56));
+      bell.position.set(0, -0.125, 0.085);
+      head.add(bell);
+      bodyGrp.add(head);
+
+      // 兩段擺動尾巴
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0.02, 0.04, -0.26);
+      const t1 = addOutline(new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.18, 6, 8), toonMat(0xd9873d)), 0.038);
+      t1.position.set(0, 0.06, -0.10);
+      t1.rotation.x = -1.1;
+      tailPivot.add(t1);
+      const tailTip = new THREE.Group();
+      tailTip.position.set(0, 0.11, -0.20);
+      const t2 = addOutline(new THREE.Mesh(new THREE.CapsuleGeometry(0.032, 0.15, 6, 8), toonMat(0xbe6d2a)), 0.038);
+      t2.position.set(0, 0.07, -0.05);
+      t2.rotation.x = -0.5;
+      tailTip.add(t2);
+      tailPivot.add(tailTip);
+      bodyGrp.add(tailPivot);
+
+      // 隱形好點選範圍
+      const hit = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.52, 0.52, 0.9, 10),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+      );
+      hit.position.y = 0.45;
+      hit.userData = { isCat: true };
+      cat.add(hit);
+
+      cat.userData = { bodyGrp, head, tailPivot, tailTip, happyTimer: 0 };
+      return cat;
+    }
+
+    // ==================== 7. Three.js 場景、燈光與藥局建築 ====================
+    const wrap = document.getElementById('canvas-wrap');
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch (e) {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('webgl-fallback').style.display = 'flex';
+      throw e;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.07;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xcde2ea);
+    scene.fog = new THREE.FogExp2(0xeae0c8, 0.017);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 80);
+    camera.position.set(0.2, 6.2, 9.6);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.set(0, 1.0, -0.5);
+    controls.minDistance = 2.1;
+    controls.maxDistance = 14.5;
+    controls.maxPolarAngle = Math.PI * 0.47;
+    controls.minPolarAngle = 0.25;
+
+    // 暖陽吉卜力燈光
+    const hemi = new THREE.HemisphereLight(0xfff5e0, 0x899a8a, 0.92);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffebd0, 1.48);
+    sun.position.set(-9, 10.5, 5.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 30;
+    sun.shadow.camera.left = -9;
+    sun.shadow.camera.right = 9;
+    sun.shadow.camera.top = 9;
+    sun.shadow.camera.bottom = -9;
+    sun.shadow.bias = -0.0005;
+    scene.add(sun);
+
+    const fill = new THREE.DirectionalLight(0xc2d9eb, 0.45);
+    fill.position.set(8, 5, -4);
+    scene.add(fill);
+
+    const woodLight = toonMat(0xffffff, { map: makeWoodTex('#c99d6e', '#a37648') });
+    const woodDark = toonMat(0xffffff, { map: makeWoodTex('#8d6442', '#6d4a2f') });
+    const plasterMat = toonMat(0xf4ecdc);
+    const wainscotMat = toonMat(0xcbd5c8);
+
+    // 地板（磨石子）
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(14.6, 11.4),
+      toonMat(0xffffff, { map: makeTerrazzoTex() })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    floor.userData = { isFloor: true };
+    scene.add(floor);
+
+    // 後牆、右牆、左窗牆
+    function addWall(w, h, d, x, y, z, mat = plasterMat) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.receiveShadow = true;
+      scene.add(m);
+      return m;
+    }
+
+    // 後牆
+    addWall(14.6, 4.9, 0.3, 0, 2.45, -5.55);
+    addWall(14.6, 1.05, 0.34, 0, 0.525, -5.52, wainscotMat);
+    // 右牆
+    addWall(0.3, 4.9, 11.4, 7.15, 2.45, 0);
+    addWall(0.34, 1.05, 11.4, 7.12, 0.525, 0, wainscotMat);
+    // 左牆（中間留大窗戶）
+    addWall(0.3, 4.9, 2.6, -7.15, 2.45, -4.4);
+    addWall(0.3, 4.9, 2.8, -7.15, 2.45, 4.3);
+    addWall(0.3, 1.15, 6.0, -7.15, 0.575, 0.0, wainscotMat);
+    addWall(0.3, 0.85, 6.0, -7.15, 4.48, 0.0);
+    // 窗框木格與窗台
+    addWall(0.55, 0.14, 6.1, -7.02, 1.16, 0, woodDark);
+    [-2.9, -1.0, 1.0, 2.9].forEach((wz) => addWall(0.16, 2.95, 0.12, -7.12, 2.65, wz, woodDark));
+    addWall(0.16, 0.12, 6.0, -7.12, 2.75, 0, woodDark);
+
+    // 窗外吉卜力天空、山丘、飄雲與搖曳綠樹
+    const skyOutside = new THREE.Mesh(
+      new THREE.PlaneGeometry(24, 14),
+      new THREE.MeshBasicMaterial({
+        map: canvasTex(256, 256, (ctx, w, h) => {
+          const g = ctx.createLinearGradient(0, 0, 0, h);
+          g.addColorStop(0, '#8ec2de');
+          g.addColorStop(0.65, '#d5ecdf');
+          g.addColorStop(1, '#f8e9ca');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, w, h);
+        })
+      })
+    );
+    skyOutside.rotation.y = Math.PI / 2;
+    skyOutside.position.set(-14.5, 4.0, 0);
+    scene.add(skyOutside);
+
+    const hill = new THREE.Mesh(new THREE.SphereGeometry(7, 20, 14), toonMat(0x88b07b));
+    hill.scale.set(0.45, 0.42, 2.1);
+    hill.position.set(-12.2, 0.2, 0);
+    scene.add(hill);
+
+    const clouds = [];
+    for (let i = 0; i < 4; i++) {
+      const cg = new THREE.Group();
+      [[0,0,0,0.9],[0.7,-0.15,0.2,0.68],[-0.75,-0.1,-0.1,0.72],[0.2,0.45,0,0.6]].forEach(([cx,cy,cz,cr]) => {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 12, 10), toonMat(0xfffdf7));
+        puff.position.set(cx, cy, cz);
+        cg.add(puff);
+      });
+      cg.rotation.y = Math.PI / 2;
+      cg.position.set(-13.2, 3.8 + (i % 2) * 0.9, -5 + i * 3.8);
+      cg.scale.setScalar(0.85);
+      scene.add(cg);
+      clouds.push(cg);
+    }
+
+    const treeGroup = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 2.4, 8), toonMat(0x7c5c3e));
+    trunk.position.y = 1.2;
+    treeGroup.add(trunk);
+    [[0,2.8,0,1.25],[0.7,2.4,0.4,0.95],[-0.6,2.5,-0.5,0.92]].forEach(([x,y,z,r]) => {
+      const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), toonMat(0x6d9f62));
+      leaf.position.set(x, y, z);
+      treeGroup.add(leaf);
+    });
+    treeGroup.position.set(-9.5, 0, -1.2);
+    scene.add(treeGroup);
+
+    // 午後斜射陽光光束
+    const rayMat = new THREE.MeshBasicMaterial({
+      color: 0xffeec2,
+      transparent: true,
+      opacity: 0.11,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    [-1.4, 0.6].forEach((rz) => {
+      const ray = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.4), rayMat);
+      ray.position.set(-3.9, 1.95, rz);
+      ray.rotation.z = -0.52;
+      ray.rotation.y = 0.22;
+      scene.add(ray);
+    });
+
+    // 看板：「中藥調劑」與「處方箋調劑處」＋標語紙袋牆（忠實呈現柏松藥局）
+    const tcmBanner = new THREE.Mesh(
+      new THREE.BoxGeometry(2.3, 0.72, 0.14),
+      toonMat(0xffffff, { map: makeBannerTex('#6c9d6e', '#4f7d52', '中藥調劑', '草本養生諮詢') })
+    );
+    tcmBanner.position.set(-4.35, 3.82, -5.32);
+    scene.add(tcmBanner);
+
+    const rxBanner = new THREE.Mesh(
+      new THREE.BoxGeometry(5.6, 0.85, 0.14),
+      toonMat(0xffffff, { map: makeBannerTex('#3d95c6', '#2872a3', '處方箋調劑處', '台大・榮總・高醫・各大醫院診所之處方調劑') })
+    );
+    rxBanner.position.set(-0.25, 3.85, -5.32);
+    scene.add(rxBanner);
+
+    // 後牆木製中藥櫃
+    const tcmCab = new THREE.Mesh(new RoundedBoxGeometry(2.2, 2.1, 0.55, 2, 0.04), woodDark);
+    tcmCab.position.set(-4.35, 1.05, -5.12);
+    tcmCab.castShadow = true;
+    scene.add(tcmCab);
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const pull = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), toonMat(0xe2c06b));
+        pull.position.set(-5.02 + c * 0.44, 0.5 + r * 0.42, -4.82);
+        scene.add(pull);
+      }
+    }
+
+    // 標語白色藥袋格架（重現實拍經典標語）
+    const bagFrame = new THREE.Mesh(new THREE.BoxGeometry(5.3, 2.55, 0.42), toonMat(0xf5f0e4));
+    bagFrame.position.set(-0.25, 2.02, -5.2);
+    scene.add(bagFrame);
+
+    const mottoLines = [
+      '社區用藥諮詢站',
+      '生病請您找醫師',
+      '不明藥物勿亂吃',
+      '用藥保健問藥師',
+      '確保健康無憂慮'
+    ];
+    mottoLines.forEach((line, r) => {
+      for (let c = 0; c < 7; c++) {
+        const ch = line[c] || ' ';
+        const bag = new THREE.Mesh(
+          new THREE.BoxGeometry(0.62, 0.42, 0.08),
+          toonMat(0xffffff, { map: makeBagCharTex(ch) })
+        );
+        bag.position.set(-2.35 + c * 0.70, 2.96 - r * 0.47, -4.96);
+        scene.add(bag);
+      }
+    });
+
+    // 處方箋調劑白色櫃檯
+    const counterBase = new THREE.Mesh(new RoundedBoxGeometry(4.8, 1.05, 0.92, 2, 0.04), toonMat(0xf4f0e6));
+    counterBase.position.set(-0.45, 0.525, -2.55);
+    counterBase.castShadow = true;
+    counterBase.receiveShadow = true;
+    scene.add(counterBase);
+    const counterTop = new THREE.Mesh(new RoundedBoxGeometry(4.95, 0.1, 1.06, 2, 0.03), woodLight);
+    counterTop.position.set(-0.45, 1.07, -2.55);
+    counterTop.receiveShadow = true;
+    scene.add(counterTop);
+
+    // 電腦螢幕
+    const mon = new THREE.Mesh(new RoundedBoxGeometry(0.75, 0.5, 0.06, 2, 0.02), toonMat(0x2e343c));
+    mon.position.set(-1.3, 1.48, -2.55);
+    scene.add(mon);
+    const monScr = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.41), new THREE.MeshBasicMaterial({ color: 0xbfe2d5 }));
+    monScr.position.set(-1.3, 1.48, -2.515);
+    scene.add(monScr);
+
+    // 互動目標 3：櫃檯復古電話（可搖動響鈴）
+    const phoneGrp = new THREE.Group();
+    phoneGrp.position.set(-0.35, 1.12, -2.5);
+    const phBase = addOutline(new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.14, 0.28, 2, 0.04), toonMat(0xdc6b57)), 0.03);
+    phBase.position.y = 0.07;
+    phoneGrp.add(phBase);
+    const handset = addOutline(new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.28, 6, 8), toonMat(0xba4f3d)), 0.03);
+    handset.rotation.z = Math.PI / 2;
+    handset.position.set(0, 0.17, 0);
+    phoneGrp.add(handset);
+    const phHit = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.55, 1.6, 10),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    phHit.position.y = 0.5;
+    phHit.userData = { stationId: 'phone' };
+    phoneGrp.add(phHit);
+    scene.add(phoneGrp);
+
+    // 冷藏櫃與管制藥櫃（互動目標 5）
+    const fridgeGrp = new THREE.Group();
+    fridgeGrp.position.set(4.35, 0, -4.65);
+    const fridgeBody = addOutline(new THREE.Mesh(new RoundedBoxGeometry(1.65, 2.55, 0.9, 2, 0.05), toonMat(0xeef5f4)), 0.02);
+    fridgeBody.position.y = 1.275;
+    fridgeBody.castShadow = true;
+    fridgeGrp.add(fridgeBody);
+    const glassDoor = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.36, 1.85),
+      new THREE.MeshPhysicalMaterial({ color: 0xcae6ea, transparent: true, opacity: 0.45, roughness: 0.12 })
+    );
+    glassDoor.position.set(0, 1.18, 0.458);
+    fridgeGrp.add(glassDoor);
+    // 溫度 LED 顯示
+    const ledTex = canvasTex(128, 48, (ctx, w, h) => {
+      ctx.fillStyle = '#1b2c2a'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#6df5b2'; ctx.font = '700 30px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('4.2°C', w / 2, 34);
+    });
+    const led = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.22), new THREE.MeshBasicMaterial({ map: ledTex }));
+    led.position.set(0, 2.33, 0.462);
+    fridgeGrp.add(led);
+    [0.55, 1.1, 1.65].forEach((sy) => {
+      const sh = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.04, 0.55), toonMat(0xd0e2e3));
+      sh.position.set(0, sy, 0.1);
+      fridgeGrp.add(sh);
+      for (let b = -1; b <= 1; b++) {
+        const med = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.2), toonMat([0x7ab4a0, 0xe8a774, 0x80a2c7][(b + 1) % 3]));
+        med.position.set(b * 0.36, sy + 0.13, 0.14);
+        fridgeGrp.add(med);
+      }
+    });
+    // 隔壁管制藥上鎖櫃
+    const ctrlCab = addOutline(new THREE.Mesh(new RoundedBoxGeometry(1.05, 1.95, 0.65, 2, 0.04), toonMat(0xd4c8b8)), 0.02);
+    ctrlCab.position.set(-1.55, 0.975, -0.1);
+    fridgeGrp.add(ctrlCab);
+    const redSeal = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.02), toonMat(0xba534c));
+    redSeal.position.set(-1.55, 1.45, 0.235);
+    fridgeGrp.add(redSeal);
+    const fHit = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.05, 1.05, 2.5, 10),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    fHit.position.set(0, 1.25, 0.3);
+    fHit.userData = { stationId: 'fridge' };
+    fridgeGrp.add(fHit);
+    scene.add(fridgeGrp);
+
+    // 右牆 OTC 與保健食品貨架
+    const otcShelf = new THREE.Group();
+    otcShelf.position.set(6.55, 0, -0.5);
+    const shelfFrame = new THREE.Mesh(new RoundedBoxGeometry(0.75, 2.75, 5.2, 2, 0.03), woodLight);
+    shelfFrame.position.y = 1.375;
+    otcShelf.add(shelfFrame);
+    const otcBanner = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.56, 3.8),
+      toonMat(0xffffff, { map: makeBannerTex('#c96a5d', '#a94f44', '健康保健專櫃', 'OTC・營養・醫療器材') })
+    );
+    otcBanner.position.set(-0.34, 2.95, 0);
+    otcBanner.rotation.y = -Math.PI / 2;
+    otcShelf.add(otcBanner);
+    const boxColors = [0xe8b46d, 0x80ad91, 0x779cb9, 0xe0897b, 0xf2ead6, 0xa892b8];
+    for (let r = 0; r < 4; r++) {
+      const sy = 0.52 + r * 0.58;
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.06, 5.0), woodDark);
+      plank.position.set(-0.08, sy, 0);
+      otcShelf.add(plank);
+      for (let z = -2.1; z <= 2.1; z += 0.48) {
+        const bh = 0.22 + ((r * 3 + Math.round(z * 2)) % 3) * 0.06;
+        const box = new THREE.Mesh(new RoundedBoxGeometry(0.28, bh, 0.30, 1, 0.02), toonMat(boxColors[Math.abs(Math.round(z * 5 + r)) % boxColors.length]));
+        box.position.set(-0.24, sy + 0.03 + bh / 2, z);
+        otcShelf.add(box);
+      }
+    }
+    scene.add(otcShelf);
+
+    // 牆面衛教海報（認識 B 肝、三同政策）
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.1), toonMat(0xffffff, { map: makePosterTex('#f9f4e8', '認識三同政策', 'BA／BE 試驗', '同成分・劑量・劑型', '#5d8b74') }));
+    p1.position.set(6.95, 2.0, -4.1);
+    p1.rotation.y = -Math.PI / 2;
+    scene.add(p1);
+
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.1), toonMat(0xffffff, { map: makePosterTex('#eef5fa', '認識B肝檢查', '社區健康站', '免費血壓血糖諮詢', '#4b86b0') }));
+    p2.position.set(6.95, 2.0, 3.1);
+    p2.rotation.y = -Math.PI / 2;
+    scene.add(p2);
+
+    // 左側量血壓諮詢站（林阿嬤旁邊）
+    const bpTable = new THREE.Mesh(new RoundedBoxGeometry(1.15, 0.72, 0.75, 2, 0.04), woodLight);
+    bpTable.position.set(-5.35, 0.36, 1.55);
+    bpTable.castShadow = true;
+    scene.add(bpTable);
+    const bpDevice = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.24, 0.22, 2, 0.03), toonMat(0xf4f0e8));
+    bpDevice.position.set(-5.3, 0.84, 1.55);
+    scene.add(bpDevice);
+
+    // 中央可愛貓咪格紋桌巾圓桌＋茶杯＋圓凳（致敬實拍訪談桌！）
+    const roundTbl = new THREE.Group();
+    roundTbl.position.set(-0.6, 0, 2.75);
+    const tblTop = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.08, 24), toonMat(0xffffff, { map: makeCatTableclothTex() })), 0.02);
+    tblTop.position.y = 0.72;
+    tblTop.castShadow = true;
+    tblTop.receiveShadow = true;
+    roundTbl.add(tblTop);
+    const tblDrape = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.89, 0.32, 24, 1, true), toonMat(0xffffff, { map: makeCatTableclothTex(), side: THREE.DoubleSide }));
+    tblDrape.position.y = 0.56;
+    roundTbl.add(tblDrape);
+    const tblLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.68, 12), woodDark);
+    tblLeg.position.y = 0.34;
+    roundTbl.add(tblLeg);
+    // 兩只暖茶杯
+    [-0.22, 0.25].forEach((tx, idx) => {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.048, 0.10, 12), toonMat(idx === 0 ? 0xf6ebd2 : 0xcde0d4));
+      cup.position.set(tx, 0.81, idx === 0 ? -0.14 : 0.12);
+      roundTbl.add(cup);
+    });
+    scene.add(roundTbl);
+
+    // 盆栽植物
+    function addPlant(x, z, y = 0, scale = 1) {
+      const p = new THREE.Group();
+      const pot = addOutline(new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.34, 14), toonMat(0xb8704e)), 0.03);
+      pot.position.y = 0.17;
+      p.add(pot);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const leaf = addOutline(new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), toonMat(i % 2 === 0 ? 0x5c9059 : 0x76aa6b)), 0.03);
+        leaf.scale.set(0.85, 1.35, 0.48);
+        leaf.position.set(Math.cos(a) * 0.16, 0.48 + (i % 2) * 0.08, Math.sin(a) * 0.16);
+        leaf.rotation.z = Math.cos(a) * 0.42;
+        p.add(leaf);
+      }
+      p.position.set(x, y, z);
+      p.scale.setScalar(scale);
+      scene.add(p);
+    }
+    addPlant(-6.15, -3.55, 0, 1.2);
+    addPlant(-6.15, 3.65, 0, 1.05);
+    addPlant(-7.0, 0.1, 1.22, 0.55);
+    addPlant(-7.0, -1.7, 1.22, 0.5);
+
+    // 天花板木樑與暖黃吊燈＋吊扇
+    [-3.2, 0, 3.2].forEach((bz) => addWall(14.5, 0.22, 0.26, 0, 4.78, bz, woodDark));
+    [-2.5, 2.5].forEach((lx) => {
+      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.9, 6), toonMat(0x4a3b2e));
+      wire.position.set(lx, 4.35, 0);
+      scene.add(wire);
+      const shade = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.28, 16, 1, true), toonMat(0xe5c37a, { side: THREE.DoubleSide }));
+      shade.position.set(lx, 3.85, 0);
+      scene.add(shade);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfff3c8 }));
+      bulb.position.set(lx, 3.74, 0);
+      scene.add(bulb);
+    });
+
+    const fanGrp = new THREE.Group();
+    fanGrp.position.set(0, 4.48, 0.6);
+    fanGrp.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.14, 12), woodDark));
+    for (let i = 0; i < 4; i++) {
+      const blade = new THREE.Mesh(new RoundedBoxGeometry(1.4, 0.03, 0.22, 1, 0.01), woodLight);
+      const pivot = new THREE.Group();
+      pivot.rotation.y = (i / 4) * Math.PI * 2;
+      blade.position.x = 0.72;
+      pivot.add(blade);
+      fanGrp.add(pivot);
+    }
+    scene.add(fanGrp);
+
+    // 浮動金色光塵
+    const dustCount = 120;
+    const dustPos = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPos[i * 3] = (Math.random() - 0.5) * 12;
+      dustPos[i * 3 + 1] = 0.6 + Math.random() * 3.4;
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 9;
+    }
+    const dustGeo = new THREE.BufferGeometry();
+    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+    const dustMat = new THREE.PointsMaterial({
+      color: 0xffefc1,
+      size: 0.09,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const dust = new THREE.Points(dustGeo, dustMat);
+    scene.add(dust);
+
+    // ==================== 8. 放置所有角色與標記 ====================
+    const player = buildCharacter({
+      style: 'labcoat',
+      shirtColor: 0x6ea68e,
+      pantsColor: 0x3b4856,
+      shoeColor: 0xf4f0e7,
+      hairColor: 0x523729,
+      hairStyle: 'ahoge',
+      eyeColor: '#4e3727',
+      glasses: true,
+      glassesColor: 0x554236,
+      prop: 'clipboard',
+      lanyardColor: 0x4e8268,
+      scale: 0.96
+    });
+    player.position.set(-0.5, 0, 0.35);
+    player.rotation.y = Math.PI * 0.85;
+    scene.add(player);
+
+    const npcConfigs = {
+      chen: {
+        style: 'vest', shirtColor: 0xf2eee4, vestColor: 0xb79b73, pantsColor: 0x57595e, shoeColor: 0x6b4f39,
+        hairColor: 0x9b9790, eyeColor: '#4a3d33', glasses: true, mustache: true,
+        browTilt: -0.09, postureTilt: 0.08, prop: 'cane', scale: 0.95, rotY: 0.8
+      },
+      lin: {
+        style: 'cardigan', skirtColor: 0x5e4760, shoeColor: 0x574044,
+        hairColor: 0xbab6b0, hairStyle: 'bun', earrings: 0xf7efe0, eyeColor: '#524034',
+        browTilt: -0.1, smileDeep: true, postureTilt: 0.06, prop: 'basket', scale: 0.90, rotY: 1.35
+      },
+      wang: {
+        style: 'blazer', coatColor: 0xb68459, skirtColor: 0xebe0cc, shoeColor: 0x714b34,
+        hairColor: 0x2f231e, hairStyle: 'bob', earrings: 0xe6be5c, eyeColor: '#3f2c22',
+        prop: 'handbag', scale: 0.96, rotY: -1.1
+      },
+      huang: {
+        style: 'shortcoat', shirtColor: 0x71c09c, pantsColor: 0x2f3b4a, shoeColor: 0x352c26,
+        hairColor: 0x332d2b, silverTemples: true, glasses: true, glassesColor: 0x3f3c3a,
+        eyeColor: '#3c2e25', smileDeep: true, prop: 'tablet', scale: 1.0, rotY: -0.4
+      },
+      intern: {
+        style: 'student', shirtColor: 0x9cc0dc, pantsColor: 0xbca686, shoeColor: 0xf7f3ea,
+        hairColor: 0x3d2a21, hairStyle: 'ponytail', eyeColor: '#5c3c27',
+        browTilt: 0.09, smileDeep: true, prop: 'textbook', scale: 0.94, rotY: -1.55
+      }
+    };
+
+    const npcs = {};
+    const markers = {};
+
+    function makeMarker(isDone = false) {
+      const g = new THREE.Group();
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.15, 0),
+        toonMat(isDone ? 0x6f9e7f : 0xf2b544)
+      );
+      gem.scale.set(1, 1.3, 1);
+      g.add(gem);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 8, 20), toonMat(0xfffdf2));
+      ring.rotation.x = Math.PI / 2;
+      g.add(ring);
+      g.userData = { gem, ring };
+      return g;
+    }
+
+    STATIONS.forEach((st) => {
+      if (npcConfigs[st.id]) {
+        const m = buildCharacter(npcConfigs[st.id]);
+        m.position.copy(st.pos);
+        m.rotation.y = npcConfigs[st.id].rotY;
+        const hit = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.65, 0.65, 2.2, 10),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+        );
+        hit.position.y = 1.05;
+        hit.userData = { stationId: st.id };
+        m.add(hit);
+        scene.add(m);
+        npcs[st.id] = m;
+      }
+      const mk = makeMarker(false);
+      mk.position.set(st.pos.x, st.id === 'fridge' ? 2.85 : (st.id === 'phone' ? 1.85 : 2.22), st.pos.z);
+      scene.add(mk);
+      markers[st.id] = mk;
+    });
+
+    // 環境彩蛋人物：坐在圓桌旁寫筆記的學弟（不擋視線、讓畫面更生動）
+    const seatedFriend = buildCharacter({
+      style: 'student', shirtColor: 0x5786ab, pantsColor: 0xd0bc94, shoeColor: 0xf4f0e7,
+      hairColor: 0x2c2420, eyeColor: '#3f2e24', glasses: true, shortSleeve: true, scale: 0.90
+    });
+    seatedFriend.position.set(-1.55, 0, 3.05);
+    seatedFriend.rotation.y = 1.7;
+    scene.add(seatedFriend);
+
+    // 柏松橘貓
+    const cat = buildCat();
+    cat.position.set(-1.72, 0, -1.75);
+    cat.rotation.y = 0.65;
+    scene.add(cat);
+
+    // 慶祝粒子池
+    const burstParticles = [];
+    function spawnBurst(pos, colorHex = 0xf7c552, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const sp = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: colorHex }));
+        sp.position.set(pos.x, pos.y + 1.4, pos.z);
+        const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+        const spd = 1.2 + Math.random() * 1.4;
+        scene.add(sp);
+        burstParticles.push({
+          mesh: sp,
+          vx: Math.cos(ang) * spd,
+          vy: 2.1 + Math.random() * 1.4,
+          vz: Math.sin(ang) * spd,
+          life: 1.0
+        });
+      }
+    }
+
+    // ==================== 9. 移動與障礙碰撞 ====================
+    const obstacles = [
+      { type: 'box', minX: -2.95, maxX: 2.05, minZ: -3.15, maxZ: -1.95 }, // 調劑櫃檯
+      { type: 'box', minX: 3.3, maxX: 5.5, minZ: -5.4, maxZ: -3.95 },     // 冷藏櫃
+      { type: 'circle', x: -0.6, z: 2.75, r: 1.15 },                       // 圓桌
+      { type: 'box', minX: -6.1, maxX: -4.65, minZ: 1.0, maxZ: 2.1 }       // 量血壓桌
+    ];
+
+    function clampAndResolve(p) {
+      p.x = THREE.MathUtils.clamp(p.x, -5.9, 5.8);
+      p.z = THREE.MathUtils.clamp(p.z, -4.1, 4.4);
+      obstacles.forEach((ob) => {
+        if (ob.type === 'circle') {
+          const dx = p.x - ob.x;
+          const dz = p.z - ob.z;
+          const d = Math.hypot(dx, dz);
+          if (d < ob.r && d > 0.0001) {
+            p.x = ob.x + (dx / d) * ob.r;
+            p.z = ob.z + (dz / d) * ob.r;
+          }
+        } else {
+          const pad = 0.35;
+          if (p.x > ob.minX - pad && p.x < ob.maxX + pad && p.z > ob.minZ - pad && p.z < ob.maxZ + pad) {
+            const left = Math.abs(p.x - (ob.minX - pad));
+            const right = Math.abs((ob.maxX + pad) - p.x);
+            const top = Math.abs(p.z - (ob.minZ - pad));
+            const bot = Math.abs((ob.maxZ + pad) - p.z);
+            const m = Math.min(left, right, top, bot);
+            if (m === left) p.x = ob.minX - pad;
+            else if (m === right) p.x = ob.maxX + pad;
+            else if (m === top) p.z = ob.minZ - pad;
+            else p.z = ob.maxZ + pad;
+          }
+        }
+      });
+    }
+
+    const keys = new Set();
+    let walkTarget = null;
+    let pendingStationId = null;
+    let stepTimer = 0;
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      keys.add(e.key.toLowerCase());
+      if (e.key === 'Escape') {
+        closeDialog();
+        document.getElementById('task-drawer').classList.remove('open');
+      }
+    });
+    window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+
+    // Raycast 點擊角色、橘貓、地板
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downX = 0, downY = 0;
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downX = e.clientX;
+      downY = e.clientY;
+    });
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (!state.started) return;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 9) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObjects(scene.children, true);
+      for (const h of hits) {
+        if (h.object.userData.isCat) {
+          petCat();
+          return;
+        }
+        if (h.object.userData.stationId) {
+          navigateToStation(h.object.userData.stationId);
+          return;
+        }
+        if (h.object.userData.isFloor) {
+          if (state.cameraMode !== 'dialog') {
+            walkTarget = new THREE.Vector3(h.point.x, 0, h.point.z);
+            clampAndResolve(walkTarget);
+            pendingStationId = null;
+          }
+          return;
+        }
+      }
+    });
+
+    // ==================== 10. UI 邏輯與對話系統 ====================
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, ms = 2400) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), ms);
+    }
+
+    function updateHUD() {
+      $('hud-score').textContent = state.score;
+      $('hud-best').textContent = state.bestScore > 0 ? `(最佳 ${state.bestScore})` : '';
+      $('hud-progress').textContent = `${state.doneIds.size} / ${STATIONS.length}`;
+      $('stat-trust').textContent = state.trust;
+      $('stat-clinical').textContent = state.clinical;
+      $('stat-business').textContent = state.business;
+      const streakEl = $('hud-streak');
+      if (state.streak >= 2) {
+        streakEl.style.display = 'inline-flex';
+        streakEl.textContent = `連擊 ${state.streak} ×${state.streak >= 3 ? '1.5' : '1.2'}`;
+      } else {
+        streakEl.style.display = 'none';
+      }
+      renderTaskList();
+    }
+
+    function renderTaskList() {
+      const list = $('task-list');
+      list.innerHTML = '';
+      STATIONS.forEach((st) => {
+        const done = state.doneIds.has(st.id);
+        const btn = document.createElement('button');
+        btn.className = 'task-item' + (done ? ' done' : '');
+        btn.innerHTML = `
+          <div class="task-icon">${st.badge}</div>
+          <div class="task-meta">
+            <strong>${st.name}</strong>
+            <span>${st.short}</span>
+          </div>
+          <div class="task-status">${done ? '已完成 ✓' : '前往 →'}</div>
+        `;
+        btn.onclick = () => {
+          $('task-drawer').classList.remove('open');
+          navigateToStation(st.id);
+        };
+        list.appendChild(btn);
+      });
+      // 彩蛋橘貓
+      const catBtn = document.createElement('button');
+      catBtn.className = 'task-item';
+      catBtn.innerHTML = `
+        <div class="task-icon">🐈</div>
+        <div class="task-meta">
+          <strong>柏松橘貓（店貓彩蛋）</strong>
+          <span>${state.catClicks > 0 ? '已摸摸，可再互動聽金句' : '首次摸摸 +50 溫暖分'}</span>
+        </div>
+        <div class="task-status">${state.catClicks > 0 ? '♪' : '+50'}</div>
+      `;
+      catBtn.onclick = () => {
+        $('task-drawer').classList.remove('open');
+        petCat();
+      };
+      list.appendChild(catBtn);
+    }
+
+    function petCat() {
+      sfx.meow();
+      cat.userData.happyTimer = 1.6;
+      spawnBurst(cat.position, 0xf28d8d, 10);
+      if (state.catClicks === 0) {
+        state.score += 50;
+        state.trust = Math.min(100, state.trust + 4);
+        showToast('摸到柏松橘貓 +50 分！' + CAT_QUOTES[0], 3400);
+        updateHUD();
+      } else {
+        const q = CAT_QUOTES[state.catClicks % CAT_QUOTES.length];
+        showToast(q, 3200);
+      }
+      state.catClicks++;
+    }
+
+    function navigateToStation(stationId) {
+      const st = STATIONS.find((s) => s.id === stationId);
+      if (!st) return;
+      if (player.position.distanceTo(st.interactPos) < 0.7) {
+        openDialog(st);
+      } else {
+        walkTarget = st.interactPos.clone();
+        pendingStationId = stationId;
+      }
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    let desiredCamPos = null;
+    let desiredTarget = null;
+
+    function openDialog(st) {
+      state.activeStation = st;
+      state.answeredCurrent = false;
+      state.cameraMode = 'dialog';
+      walkTarget = null;
+
+      // 讓玩家面向目標
+      player.rotation.y = Math.atan2(st.pos.x - player.position.x, st.pos.z - player.position.z);
+      if (npcs[st.id]) {
+        npcs[st.id].rotation.y = Math.atan2(player.position.x - st.pos.x, player.position.z - st.pos.z);
+      }
+
+      // 3/4 角色特寫鏡頭（手機直立稍微拉遠並往上留出對話框空間）
+      const isMobile = window.innerWidth <= 720;
+      const distMult = isMobile ? 1.25 : 1.0;
+      desiredTarget = st.pos.clone().add(st.lookOffset);
+      if (isMobile) desiredTarget.y -= 0.45;
+      desiredCamPos = st.pos.clone().add(st.camOffset.clone().multiplyScalar(distMult));
+
+      $('dlg-badge').textContent = st.badge;
+      $('dlg-npc').textContent = st.name;
+      $('dlg-role').textContent = st.role;
+      $('dlg-question').textContent = st.question;
+      $('dlg-feedback').className = 'dlg-feedback';
+      const optBox = $('dlg-options');
+      optBox.innerHTML = '';
+
+      const letters = ['A', 'B', 'C', 'D'];
+      const shuffled = shuffle(st.options);
+      shuffled.forEach((opt, i) => {
+        const b = document.createElement('button');
+        b.className = 'opt-btn';
+        b.innerHTML = `<span class="opt-key">${letters[i]}</span><span>${opt.text}</span>`;
+        b.onclick = () => selectOption(st, opt, b, optBox, shuffled);
+        optBox.appendChild(b);
+      });
+
+      $('dialog-panel').classList.add('open');
+      $('controls-hint').style.opacity = '0';
+    }
+
+    function selectOption(st, opt, btn, optBox, shuffled) {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+
+      [...optBox.children].forEach((child, idx) => {
+        child.disabled = true;
+        if (shuffled[idx].quality === 'best') child.classList.add('correct');
+      });
+      if (opt.quality !== 'best') btn.classList.add('wrong');
+
+      const alreadyDone = state.doneIds.has(st.id);
+      let gained = 0;
+
+      if (!alreadyDone) {
+        state.doneIds.add(st.id);
+        if (opt.quality === 'best') {
+          state.streak++;
+          const mult = state.streak >= 3 ? 1.5 : (state.streak === 2 ? 1.2 : 1.0);
+          gained = Math.round(opt.points * mult);
+          sfx.correct();
+          spawnBurst(st.pos, 0x76b88e, 16);
+          if (npcs[st.id]) npcs[st.id].userData.bounce = 1.0;
+        } else if (opt.quality === 'warn') {
+          state.streak = 0;
+          gained = opt.points;
+          sfx.warn();
+        } else {
+          state.streak = 0;
+          gained = opt.points;
+          sfx.wrong();
+        }
+        state.score += gained;
+        state.trust = THREE.MathUtils.clamp(state.trust + opt.delta.trust, 0, 100);
+        state.clinical = THREE.MathUtils.clamp(state.clinical + opt.delta.clinical, 0, 100);
+        state.business = THREE.MathUtils.clamp(state.business + opt.delta.business, 0, 100);
+        state.reviews.push({
+          name: st.name,
+          short: st.short,
+          quality: opt.quality,
+          note: st.note
+        });
+        // 更新頭頂標記為綠色完成狀態
+        markers[st.id].userData.gem.material.color.setHex(0x6f9e7f);
+        updateHUD();
+      } else {
+        if (opt.quality === 'best') sfx.correct();
+        else sfx.warn();
+      }
+
+      const fb = $('dlg-feedback');
+      fb.className = 'dlg-feedback show ' + (opt.quality === 'best' ? 'good' : opt.quality === 'warn' ? 'warn' : 'bad');
+      const label = opt.quality === 'best'
+        ? (alreadyDone ? '最佳回答！（重溫練習）' : `最佳判斷！+${gained} 分`)
+        : opt.quality === 'warn'
+          ? (alreadyDone ? '可以更完整（重溫練習）' : `部分正確 +${gained} 分`)
+          : (alreadyDone ? '建議參考上方綠框做法' : `需要調整 +${gained} 分`);
+      $('dlg-fb-title').textContent = label;
+      $('dlg-fb-text').textContent = opt.feedback;
+      $('dlg-fb-note').textContent = st.note;
+
+      const allDone = state.doneIds.size >= STATIONS.length;
+      $('dlg-next').textContent = allDone ? '領取執業結算證書' : '繼續執業';
+    }
+
+    function closeDialog() {
+      $('dialog-panel').classList.remove('open');
+      state.activeStation = null;
+      state.cameraMode = 'follow';
+      desiredCamPos = null;
+      desiredTarget = null;
+      $('controls-hint').style.opacity = '1';
+    }
+
+    function showResults() {
+      closeDialog();
+      if (state.score > state.bestScore) {
+        state.bestScore = state.score;
+        localStorage.setItem(STORAGE_KEY, String(state.bestScore));
+        $('res-best-tag').textContent = `破紀錄！新歷史最佳：${state.bestScore} 分`;
+      } else {
+        $('res-best-tag').textContent = `歷史最佳紀錄：${state.bestScore} 分`;
+      }
+
+      let title = '柏松一日見習生';
+      if (state.score >= 950) title = '社區健康守護大師';
+      else if (state.score >= 700) title = '金牌聯盟領航藥師';
+      else if (state.score >= 450) title = '溫暖實習潛力股';
+
+      $('res-title').textContent = title;
+      $('res-score').textContent = `${state.score} 分`;
+      $('res-trust').textContent = state.trust;
+      $('res-clinical').textContent = state.clinical;
+      $('res-business').textContent = state.business;
+      $('res-quote').textContent = '「連鎖體系可以複製裝潢與價格，但複製不了藥師與鄰里之間長期累積的情感與專業信任；把病人當家人照顧，就是社區藥局最深的護城河。」——黃榮貴 藥師訪談摘要';
+
+      const rev = $('res-review');
+      rev.innerHTML = '';
+      state.reviews.forEach((r) => {
+        const icon = r.quality === 'best' ? '✅' : r.quality === 'warn' ? '🟡' : '❌';
+        const div = document.createElement('div');
+        div.className = 'review-row';
+        div.innerHTML = `<strong>${icon} ${r.name}｜${r.short}</strong><span>${r.note}</span>`;
+        rev.appendChild(div);
+      });
+
+      sfx.bell();
+      $('result-modal').classList.add('open');
+      updateHUD();
+    }
+
+    function resetGame() {
+      state.score = 0;
+      state.streak = 0;
+      state.trust = 60;
+      state.clinical = 60;
+      state.business = 60;
+      state.doneIds.clear();
+      state.reviews = [];
+      state.catClicks = 0;
+      Object.values(markers).forEach((m) => m.userData.gem.material.color.setHex(0xf2b544));
+      player.position.set(-0.5, 0, 0.35);
+      player.rotation.y = Math.PI * 0.85;
+      walkTarget = null;
+      pendingStationId = null;
+      $('result-modal').classList.remove('open');
+      updateHUD();
+      showToast('已重新開始柏松藥局的一天！');
+    }
+
+    // 綁定按鈕
+    $('btn-start').onclick = () => {
+      state.started = true;
+      $('title-screen').classList.add('hide');
+      sfx.bell();
+      updateHUD();
+      showToast('點選人物、電話或右上「任務導覽」開始互動吧！', 3000);
+    };
+    $('btn-tasks').onclick = () => $('task-drawer').classList.toggle('open');
+    $('btn-close-drawer').onclick = () => $('task-drawer').classList.remove('open');
+    $('btn-cam').onclick = () => {
+      closeDialog();
+      desiredCamPos = new THREE.Vector3(player.position.x + 0.5, 5.4, player.position.z + 7.2);
+      desiredTarget = new THREE.Vector3(player.position.x, 1.0, player.position.z - 0.6);
+      setTimeout(() => { desiredCamPos = null; desiredTarget = null; }, 900);
+    };
+    $('btn-audio').onclick = () => {
+      audioEnabled = !audioEnabled;
+      $('btn-audio').textContent = audioEnabled ? '音效：開' : '音效：關';
+    };
+    $('btn-help').onclick = () => showToast('電腦：WASD 走動／點擊角色／拖曳旋轉視角｜手機：點人物或任務導覽直接移動！', 3500);
+    $('dlg-close').onclick = closeDialog;
+    $('dlg-next').onclick = () => {
+      if (state.doneIds.size >= STATIONS.length) showResults();
+      else closeDialog();
+    };
+    $('btn-replay').onclick = resetGame;
+    $('btn-share').onclick = async () => {
+      const txt = `我在《柏松藥局：午後執業日記》獲得 ${state.score} 分（${$('res-title').textContent}）！社區信任 ${state.trust}｜臨床專業 ${state.clinical}｜藥局經營 ${state.business}`;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('已複製成績，可以貼到群組分享！');
+      } catch {
+        showToast(txt, 4000);
+      }
+    };
+
+    // ==================== 11. 動畫主迴圈 ====================
+    const clock = new THREE.Clock();
+
+    function animateCharacter(ch, t, dt, isWalking = false, lookTarget = null) {
+      const u = ch.userData;
+      // 呼吸
+      const breath = Math.sin(t * 2.1 + u.phase) * 0.015;
+      u.torso.scale.y = 1 + breath;
+
+      // 眨眼
+      u.blinkTimer -= dt;
+      if (u.blinkTimer <= 0) {
+        u.eyes.forEach((e) => e.scale.y = Math.max(0.08, e.scale.y - dt * 11));
+        if (u.blinkTimer < -0.14) {
+          u.eyes.forEach((e) => e.scale.y = 1);
+          u.blinkTimer = 2.6 + Math.random() * 3.8;
+        }
+      }
+
+      // 馬尾搖擺
+      if (u.swayHair) {
+        u.swayHair.rotation.z = Math.sin(t * 2.8 + u.phase) * (isWalking ? 0.16 : 0.06);
+        u.swayHair.rotation.x = isWalking ? 0.18 : 0.04;
+      }
+
+      // 開心跳躍
+      if (u.bounce > 0) {
+        u.bounce = Math.max(0, u.bounce - dt * 2.2);
+        u.bodyPivot.position.y = Math.sin(u.bounce * Math.PI) * 0.24;
+      } else if (isWalking) {
+        u.bodyPivot.position.y = Math.abs(Math.sin(t * 10.5)) * 0.06;
+      } else {
+        u.bodyPivot.position.y = 0;
+      }
+
+      // 走路擺動
+      if (isWalking) {
+        const swing = Math.sin(t * 10.5) * 0.45;
+        u.leftHip.rotation.x = swing;
+        u.rightHip.rotation.x = -swing;
+        u.leftArm.rotation.x = -swing * 0.65;
+        u.rightArm.rotation.x = swing * 0.35 - 0.3;
+      } else {
+        u.leftHip.rotation.x = THREE.MathUtils.lerp(u.leftHip.rotation.x, 0, dt * 8);
+        u.rightHip.rotation.x = THREE.MathUtils.lerp(u.rightHip.rotation.x, 0, dt * 8);
+      }
+
+      // 靠近玩家時微微轉頭注視
+      if (lookTarget) {
+        const localPos = ch.worldToLocal(lookTarget.clone());
+        const yaw = THREE.MathUtils.clamp(Math.atan2(localPos.x, localPos.z), -0.55, 0.55);
+        u.head.rotation.y = THREE.MathUtils.lerp(u.head.rotation.y, yaw, dt * 4);
+      } else {
+        u.head.rotation.y = THREE.MathUtils.lerp(u.head.rotation.y, Math.sin(t * 0.9 + u.phase) * 0.06, dt * 2.5);
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // 開始前鏡頭緩慢巡禮
+      if (!state.started) {
+        camera.position.x = Math.sin(t * 0.18) * 3.4;
+        camera.position.y = 3.9 + Math.sin(t * 0.25) * 0.35;
+        camera.position.z = 8.4;
+        controls.target.set(0, 1.35, -1.2);
+      }
+
+      // 玩家移動
+      let isMoving = false;
+      if (state.started && state.cameraMode !== 'dialog') {
+        const spd = 3.15;
+        let vx = 0, vz = 0;
+        if (keys.has('w') || keys.has('arrowup')) vz -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) vz += 1;
+        if (keys.has('a') || keys.has('arrowleft')) vx -= 1;
+        if (keys.has('d') || keys.has('arrowright')) vx += 1;
+
+        if (vx !== 0 || vz !== 0) {
+          walkTarget = null;
+          pendingStationId = null;
+          const len = Math.hypot(vx, vz);
+          vx /= len; vz /= len;
+          player.position.x += vx * spd * dt;
+          player.position.z += vz * spd * dt;
+          clampAndResolve(player.position);
+          const targetRot = Math.atan2(vx, vz);
+          player.rotation.y += Math.atan2(Math.sin(targetRot - player.rotation.y), Math.cos(targetRot - player.rotation.y)) * dt * 10;
+          isMoving = true;
+        } else if (walkTarget) {
+          const dx = walkTarget.x - player.position.x;
+          const dz = walkTarget.z - player.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.14) {
+            const mvx = (dx / dist) * spd * dt;
+            const mvz = (dz / dist) * spd * dt;
+            player.position.x += mvx;
+            player.position.z += mvz;
+            clampAndResolve(player.position);
+            const targetRot = Math.atan2(dx, dz);
+            player.rotation.y += Math.atan2(Math.sin(targetRot - player.rotation.y), Math.cos(targetRot - player.rotation.y)) * dt * 10;
+            isMoving = true;
+          } else {
+            walkTarget = null;
+            if (pendingStationId) {
+              const sid = pendingStationId;
+              pendingStationId = null;
+              const st = STATIONS.find((s) => s.id === sid);
+              if (st) openDialog(st);
+            }
+          }
+        }
+        if (isMoving) {
+          stepTimer -= dt;
+          if (stepTimer <= 0) { sfx.step(); stepTimer = 0.34; }
+        }
+      }
+
+      // 鏡頭平滑插值（對話特寫或重置）
+      if (desiredCamPos && desiredTarget) {
+        camera.position.lerp(desiredCamPos, dt * 4.5);
+        controls.target.lerp(desiredTarget, dt * 4.5);
+      }
+
+      // 角色動畫
+      animateCharacter(player, t, dt, isMoving, null);
+      Object.entries(npcs).forEach(([id, npc]) => {
+        const dist = npc.position.distanceTo(player.position);
+        animateCharacter(npc, t, dt, false, dist < 3.6 ? player.position : null);
+      });
+      animateCharacter(seatedFriend, t, dt, false, null);
+
+      // 橘貓呼吸與尾巴
+      const cu = cat.userData;
+      const tailSpeed = cu.happyTimer > 0 ? 11.0 : 2.2;
+      cu.bodyGrp.scale.y = 1 + Math.sin(t * 2.4) * 0.04;
+      cu.tailPivot.rotation.y = Math.sin(t * tailSpeed) * (cu.happyTimer > 0 ? 0.52 : 0.2);
+      cu.tailTip.rotation.z = Math.sin(t * tailSpeed * 1.1) * 0.22;
+      if (cu.happyTimer > 0) {
+        cu.happyTimer = Math.max(0, cu.happyTimer - dt);
+        cu.head.rotation.x = Math.sin(t * 10) * 0.14;
+      } else {
+        cu.head.rotation.x = Math.sin(t * 1.4) * 0.04;
+      }
+
+      // 電話未完成時輕微震動響鈴
+      if (!state.doneIds.has('phone')) {
+        const ringPulse = Math.sin(t * 2.1) > 0.72;
+        phoneGrp.rotation.z = ringPulse ? Math.sin(t * 50) * 0.06 : 0;
+        phoneGrp.position.y = 1.12 + (ringPulse ? Math.abs(Math.sin(t * 36)) * 0.035 : 0);
+      } else {
+        phoneGrp.rotation.z = 0;
+        phoneGrp.position.y = 1.12;
+      }
+
+      // 頭頂菱形標記漂浮
+      Object.entries(markers).forEach(([id, mk], i) => {
+        mk.position.y += Math.sin(t * 3.0 + i) * 0.0018;
+        mk.userData.gem.rotation.y = t * 1.6 + i;
+      });
+
+      // 環境動態：雲朵、樹、吊扇、光塵
+      clouds.forEach((c, i) => {
+        c.position.z += dt * (0.28 + i * 0.06);
+        if (c.position.z > 8.5) c.position.z = -8.5;
+      });
+      treeGroup.rotation.z = Math.sin(t * 1.1) * 0.018;
+      fanGrp.rotation.y += dt * 1.3;
+      const dAttr = dust.geometry.attributes.position;
+      for (let i = 0; i < dustCount; i++) {
+        let dy = dAttr.getY(i) + Math.sin(t * 0.8 + i) * dt * 0.08;
+        if (dy > 4.2) dy = 0.6;
+        dAttr.setY(i, dy);
+      }
+      dAttr.needsUpdate = true;
+
+      // 粒子爆裂更新
+      for (let i = burstParticles.length - 1; i >= 0; i--) {
+        const bp = burstParticles[i];
+        bp.life -= dt * 1.25;
+        if (bp.life <= 0) {
+          scene.remove(bp.mesh);
+          bp.mesh.geometry.dispose();
+          bp.mesh.material.dispose();
+          burstParticles.splice(i, 1);
+        } else {
+          bp.vy -= 5.8 * dt;
+          bp.mesh.position.x += bp.vx * dt;
+          bp.mesh.position.y += bp.vy * dt;
+          bp.mesh.position.z += bp.vz * dt;
+          bp.mesh.rotation.x += dt * 5;
+          bp.mesh.scale.setScalar(bp.life);
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // 啟動完成淡出 Loading
+    updateHUD();
+    setTimeout(() => {
+      $('loading').classList.add('hide');
+    }, 280);
+    animate();
+  </script>
+</body>
+</html>
