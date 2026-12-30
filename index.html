@@ -1076,7 +1076,7 @@
       '呼嚕～「保健食品良莠不齊，只有專業檢驗能分辨良莠！」'
     ];
 
-    // ==================== 2. 音效合成器 (Web Audio) ====================
+  // ==================== 2. 音效合成器 (Web Audio) ====================
     let audioCtx = null;
     let audioEnabled = true;
 
@@ -1091,6 +1091,17 @@
       }
       return audioCtx;
     }
+
+    // 在使用者第一次觸控/點擊時就提前解鎖 AudioContext（解決手機端沒聲音）
+    const unlockAudioOnce = () => {
+      ensureAudio();
+      window.removeEventListener('pointerdown', unlockAudioOnce);
+      window.removeEventListener('touchstart', unlockAudioOnce);
+      window.removeEventListener('keydown', unlockAudioOnce);
+    };
+    window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+    window.addEventListener('touchstart', unlockAudioOnce, { passive: true });
+    window.addEventListener('keydown', unlockAudioOnce, { passive: true });
 
     function playTone(freq, dur = 0.16, type = 'sine', vol = 0.08, delay = 0) {
       const ctx = ensureAudio();
@@ -1136,9 +1147,28 @@
         g.connect(ctx.destination);
         osc.start(now);
         osc.stop(now + 0.36);
+      },
+      bark: () => {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        // 模擬短促的「汪！汪！」雙聲狗叫
+        [0, 0.22].forEach((offset, i) => {
+          const now = ctx.currentTime + offset;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(i === 0 ? 310 : 280, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.12);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+          osc.connect(g);
+          g.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        });
       }
     };
-
     // ==================== 3. 遊戲狀態 ====================
     const STORAGE_KEY = 'bosong_pharmacy_3d_best_v2';
     const state = {
@@ -3104,22 +3134,32 @@
       list.appendChild(catBtn);
     }
 
-    function petCat() {
+function petCat() {
+      state.catClicks++;
+      const isBarkEgg = state.catClicks % 3 === 0; // 第 3、6、9... 次會突然狗叫
+
+      if (isBarkEgg) {
+        sfx.bark();
+        cat.userData.happyTimer = 2.0;
+        spawnBurst(cat.position, 0xf2b544, 14);
+        showToast('汪！汪！（糟糕，這隻柏松橘貓好像學狗叫了！）', 3400);
+        return;
+      }
+
       sfx.meow();
       cat.userData.happyTimer = 1.6;
       spawnBurst(cat.position, 0xf28d8d, 10);
-      if (state.catClicks === 0) {
+
+      if (state.catClicks === 1) {
         state.score += 50;
         state.trust = Math.min(100, state.trust + 4);
         showToast('摸到柏松橘貓 +50 分！' + CAT_QUOTES[0], 3400);
         updateHUD();
       } else {
-        const q = CAT_QUOTES[state.catClicks % CAT_QUOTES.length];
+        const q = CAT_QUOTES[(state.catClicks - 1) % CAT_QUOTES.length];
         showToast(q, 3200);
       }
-      state.catClicks++;
     }
-
     function navigateToStation(stationId) {
       const st = STATIONS.find((s) => s.id === stationId);
       if (!st) return;
