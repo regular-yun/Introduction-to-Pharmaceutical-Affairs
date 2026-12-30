@@ -32,7 +32,7 @@
       --safe-b: env(safe-area-inset-bottom, 0px);
     }
 
-    * {
+- {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
@@ -624,6 +624,29 @@
       #dialog-panel { max-height: 62dvh; border-radius: 18px 18px 16px 16px; }
       .dlg-question { font-size: 13.5px; }
       .opt-btn { font-size: 13px; padding: 9px 11px; }
+    }
+
+    /* === 手機觸控與渲染優化（新增） === */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+    }
+    #canvas-wrap, #canvas-wrap canvas {
+      touch-action: none;
+      -webkit-touch-callout: none;
+    }
+    #hud {
+      contain: layout style;
+    }
+    #dialog-panel, #task-drawer {
+      will-change: transform;
+    }
+    #controls-hint {
+      transition: opacity 0.2s ease;
     }
   </style>
 </head>
@@ -2213,30 +2236,46 @@
       throw e;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isMobileDevice = window.matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const getTargetPixelRatio = () => Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.5 : 2);
+
+    renderer.setPixelRatio(getTargetPixelRatio());
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.07;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = isMobileDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = !isMobileDevice;
+    renderer.shadowMap.needsUpdate = true;
     wrap.appendChild(renderer.domElement);
+
+    renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+    }, false);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xcde2ea);
     scene.fog = new THREE.FogExp2(0xeae0c8, 0.017);
 
-    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 80);
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.12, 80);
     camera.position.set(0.2, 6.2, 9.6);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
+    controls.dampingFactor = isMobileDevice ? 0.1 : 0.07;
+    controls.rotateSpeed = isMobileDevice ? 0.65 : 0.85;
+    controls.zoomSpeed = isMobileDevice ? 0.85 : 1.0;
+    controls.enablePan = false;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN
+    };
     controls.target.set(0, 1.0, -0.5);
-    controls.minDistance = 2.1;
-    controls.maxDistance = 14.5;
-    controls.maxPolarAngle = Math.PI * 0.47;
-    controls.minPolarAngle = 0.25;
+    controls.minDistance = 2.2;
+    controls.maxDistance = 13.5;
+    controls.maxPolarAngle = Math.PI * 0.465;
+    controls.minPolarAngle = 0.28;
 
     // 暖陽吉卜力燈光
     const hemi = new THREE.HemisphereLight(0xfff5e0, 0x899a8a, 0.92);
@@ -2245,7 +2284,8 @@
     const sun = new THREE.DirectionalLight(0xffebd0, 1.48);
     sun.position.set(-9, 10.5, 5.5);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const shadowSize = isMobileDevice ? 1024 : 2048;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 30;
     sun.shadow.camera.left = -9;
@@ -2274,12 +2314,16 @@
     floor.userData = { isFloor: true };
     scene.add(floor);
 
+    // 紀錄實心牆體供鏡頭防穿模使用
+    const wallMeshes = [];
+
     // 後牆、右牆、左窗牆
-    function addWall(w, h, d, x, y, z, mat = plasterMat) {
+    function addWall(w, h, d, x, y, z, mat = plasterMat, isCamCollider = true) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
       m.receiveShadow = true;
       scene.add(m);
+      if (isCamCollider) wallMeshes.push(m);
       return m;
     }
 
@@ -2597,8 +2641,8 @@
     addPlant(-7.0, 0.1, 1.22, 0.55);
     addPlant(-7.0, -1.7, 1.22, 0.5);
 
-    // 天花板木樑與暖黃吊燈＋吊扇
-    [-3.2, 0, 3.2].forEach((bz) => addWall(14.5, 0.22, 0.26, 0, 4.78, bz, woodDark));
+    // 天花板木樑與暖黃吊燈＋吊扇（木樑不納入鏡頭射線遮擋，改由高度上限平滑保護）
+    [-3.2, 0, 3.2].forEach((bz) => addWall(14.5, 0.22, 0.26, 0, 4.78, bz, woodDark, false));
     [-2.5, 2.5].forEach((lx) => {
       const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.9, 6), toonMat(0x4a3b2e));
       wire.position.set(lx, 4.35, 0);
@@ -2764,48 +2808,141 @@
         });
       }
     }
+   // ==================== 9. 移動與障礙碰撞（防穿模＋觸控優化） ====================
+    const PLAYER_RADIUS = 0.36;
+    const ROOM_BOUNDS = { minX: -5.85, maxX: 5.65, minZ: -4.05, maxZ: 4.55 };
 
-    // ==================== 9. 移動與障礙碰撞 ====================
     const obstacles = [
       { type: 'box', minX: -2.95, maxX: 2.05, minZ: -3.15, maxZ: -1.95 }, // 調劑櫃檯
-      { type: 'box', minX: 3.3, maxX: 5.5, minZ: -5.4, maxZ: -3.95 },     // 冷藏櫃
-      { type: 'circle', x: -0.6, z: 2.75, r: 1.15 },                       // 圓桌
-      { type: 'box', minX: -6.1, maxX: -4.65, minZ: 1.0, maxZ: 2.1 }       // 量血壓桌
+      { type: 'box', minX: 2.25, maxX: 5.55, minZ: -5.4, maxZ: -3.95 },   // 管制藥櫃＋冷藏櫃
+      { type: 'box', minX: -5.55, maxX: -3.15, minZ: -5.4, maxZ: -4.75 }, // 後牆中藥櫃
+      { type: 'box', minX: 6.05, maxX: 7.2, minZ: -3.2, maxZ: 2.2 },      // 右牆 OTC 貨架
+      { type: 'box', minX: -6.1, maxX: -4.65, minZ: 1.0, maxZ: 2.1 },     // 量血壓桌
+      { type: 'circle', x: -0.6, z: 2.75, r: 1.15 },                      // 圓桌
+      { type: 'circle', x: -6.15, z: -3.55, r: 0.62 },                    // 左後盆栽
+      { type: 'circle', x: -6.15, z: 3.65, r: 0.58 },                     // 左前盆栽
+      { type: 'circle', x: -1.72, z: -1.75, r: 0.66 },                    // 柏松橘貓軟墊
+      { type: 'circle', x: -1.55, z: 3.05, r: 0.62 }                      // 圓桌旁學弟
     ];
 
+    // 補齊所有 NPC 碰撞體，避免玩家穿過人物模型
+    STATIONS.forEach((st) => {
+      if (npcConfigs[st.id]) {
+        obstacles.push({ type: 'circle', x: st.pos.x, z: st.pos.z, r: 0.68 });
+      }
+    });
+
     function clampAndResolve(p) {
-      p.x = THREE.MathUtils.clamp(p.x, -5.9, 5.8);
-      p.z = THREE.MathUtils.clamp(p.z, -4.1, 4.4);
-      obstacles.forEach((ob) => {
-        if (ob.type === 'circle') {
-          const dx = p.x - ob.x;
-          const dz = p.z - ob.z;
-          const d = Math.hypot(dx, dz);
-          if (d < ob.r && d > 0.0001) {
-            p.x = ob.x + (dx / d) * ob.r;
-            p.z = ob.z + (dz / d) * ob.r;
-          }
-        } else {
-          const pad = 0.35;
-          if (p.x > ob.minX - pad && p.x < ob.maxX + pad && p.z > ob.minZ - pad && p.z < ob.maxZ + pad) {
-            const left = Math.abs(p.x - (ob.minX - pad));
-            const right = Math.abs((ob.maxX + pad) - p.x);
-            const top = Math.abs(p.z - (ob.minZ - pad));
-            const bot = Math.abs((ob.maxZ + pad) - p.z);
-            const m = Math.min(left, right, top, bot);
-            if (m === left) p.x = ob.minX - pad;
-            else if (m === right) p.x = ob.maxX + pad;
-            else if (m === top) p.z = ob.minZ - pad;
-            else p.z = ob.maxZ + pad;
+      const pad = PLAYER_RADIUS;
+      // 多輪迭代解算，避免從障礙 A 推開時擠進障礙 B 或牆內
+      for (let iter = 0; iter < 3; iter++) {
+        p.x = THREE.MathUtils.clamp(p.x, ROOM_BOUNDS.minX, ROOM_BOUNDS.maxX);
+        p.z = THREE.MathUtils.clamp(p.z, ROOM_BOUNDS.minZ, ROOM_BOUNDS.maxZ);
+        for (let i = 0; i < obstacles.length; i++) {
+          const ob = obstacles[i];
+          if (ob.type === 'circle') {
+            const dx = p.x - ob.x;
+            const dz = p.z - ob.z;
+            const d = Math.hypot(dx, dz);
+            if (d < ob.r) {
+              if (d > 0.0001) {
+                p.x = ob.x + (dx / d) * ob.r;
+                p.z = ob.z + (dz / d) * ob.r;
+              } else {
+                p.z = ob.z + ob.r;
+              }
+            }
+          } else {
+            const minX = ob.minX - pad;
+            const maxX = ob.maxX + pad;
+            const minZ = ob.minZ - pad;
+            const maxZ = ob.maxZ + pad;
+            if (p.x > minX && p.x < maxX && p.z > minZ && p.z < maxZ) {
+              const left = p.x - minX;
+              const right = maxX - p.x;
+              const top = p.z - minZ;
+              const bot = maxZ - p.z;
+              const m = Math.min(left, right, top, bot);
+              if (m === left) p.x = minX;
+              else if (m === right) p.x = maxX;
+              else if (m === top) p.z = minZ;
+              else p.z = maxZ;
+            }
           }
         }
-      });
+      }
+      p.x = THREE.MathUtils.clamp(p.x, ROOM_BOUNDS.minX, ROOM_BOUNDS.maxX);
+      p.z = THREE.MathUtils.clamp(p.z, ROOM_BOUNDS.minZ, ROOM_BOUNDS.maxZ);
+      p.y = 0;
     }
+
+    // 確保靜態場景矩陣已更新，供首次射線碰撞檢測使用
+    scene.updateMatrixWorld(true);
+
+    // 鏡頭防穿模：收集實心牆面與高大櫃體，避免視角穿牆、穿櫃、穿地、穿天花板
+    const cameraColliders = [
+      ...wallMeshes,
+      tcmCab,
+      bagFrame,
+      fridgeBody,
+      ctrlCab,
+      shelfFrame
+    ];
+    const _camRay = new THREE.Raycaster();
+    const _camDir = new THREE.Vector3();
+
+    let desiredCamPos = null;
+    let desiredTarget = null;
+
+    function resolveCameraCollision() {
+      if (!state.started) return;
+
+      // 限制視角焦點在藥局空間內
+      controls.target.x = THREE.MathUtils.clamp(controls.target.x, -5.8, 5.8);
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.55, 2.8);
+      controls.target.z = THREE.MathUtils.clamp(controls.target.z, -4.1, 4.4);
+
+      // 射線檢測：若焦點與鏡頭間有牆面或高櫃，拉近鏡頭至遮擋物前緣
+      _camDir.subVectors(camera.position, controls.target);
+      const dist = _camDir.length();
+      if (dist > 0.001) {
+        _camDir.divideScalar(dist);
+        _camRay.set(controls.target, _camDir);
+        _camRay.near = 0.05;
+        _camRay.far = dist;
+        const hits = _camRay.intersectObjects(cameraColliders, false);
+        if (hits.length > 0) {
+          const safeDist = Math.max(1.2, hits[0].distance - 0.42);
+          camera.position.copy(controls.target).addScaledVector(_camDir, safeDist);
+        }
+      }
+
+      // 硬邊界保護（含左側窗戶開口、右側貨架、地板與室內天花板木樑）
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -6.55, 6.45);
+      if (camera.position.z > -3.3 && camera.position.z < 2.3 && camera.position.y < 3.05) {
+        camera.position.x = Math.min(camera.position.x, 5.85);
+      }
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -4.65, 11.8);
+
+      // 室內高度低於天花板木樑，退到開放前側時允許平滑拉高俯瞰
+      const frontBlend = THREE.MathUtils.clamp((camera.position.z - 5.0) / 2.2, 0, 1);
+      const maxCamY = THREE.MathUtils.lerp(4.35, 8.2, frontBlend);
+      camera.position.y = THREE.MathUtils.clamp(camera.position.y, 0.6, maxCamY);
+    }
+
+    // 預先快取可點擊物件清單，避免每次點擊遍歷整個場景樹造成卡頓
+    const interactables = [];
+    scene.traverse((obj) => {
+      if (obj.isMesh && (obj.userData.isCat || obj.userData.stationId || obj.userData.isFloor)) {
+        interactables.push(obj);
+      }
+    });
 
     const keys = new Set();
     let walkTarget = null;
     let pendingStationId = null;
     let stepTimer = 0;
+    let stuckTimer = 0;
 
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT') return;
@@ -2817,24 +2954,68 @@
     });
     window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 
-    // Raycast 點擊角色、橘貓、地板
+    // Raycast 點擊角色、橘貓、地板（加入多指觸控防誤觸與互動狀態追蹤）
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let downX = 0, downY = 0;
+    const activePointers = new Map();
+    let downX = 0, downY = 0, downPointerId = null;
+    let wasMultiTouch = false;
+    let isOrbitInteracting = false;
+
+    controls.addEventListener('start', () => {
+      isOrbitInteracting = true;
+      if (state.cameraMode !== 'dialog') {
+        desiredCamPos = null;
+        desiredTarget = null;
+      }
+    });
+    controls.addEventListener('end', () => {
+      isOrbitInteracting = false;
+      if (isMobileDevice) renderer.shadowMap.needsUpdate = true;
+    });
+
+    // 阻止 iOS Safari 雙指頁面縮放與彈性捲動干擾
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      if (e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    renderer.domElement.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 
     renderer.domElement.addEventListener('pointerdown', (e) => {
-      downX = e.clientX;
-      downY = e.clientY;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 1) {
+        wasMultiTouch = false;
+        downPointerId = e.pointerId;
+        downX = e.clientX;
+        downY = e.clientY;
+      } else {
+        wasMultiTouch = true;
+      }
     });
+
+    const releasePointer = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        downPointerId = null;
+      }
+    };
+    renderer.domElement.addEventListener('pointercancel', releasePointer);
+    window.addEventListener('pointerup', releasePointer);
+    window.addEventListener('pointercancel', releasePointer);
+    window.addEventListener('blur', () => { activePointers.clear(); downPointerId = null; });
+
     renderer.domElement.addEventListener('pointerup', (e) => {
-      if (!state.started) return;
-      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 9) return;
+      const isValidSingleTap = !wasMultiTouch && activePointers.size <= 1 && e.pointerId === downPointerId;
+      releasePointer(e);
+      if (!state.started || !isValidSingleTap) return;
+      const tapSlop = e.pointerType === 'touch' ? 14 : 9;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > tapSlop) return;
+
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
 
-      const hits = raycaster.intersectObjects(scene.children, true);
+      const hits = raycaster.intersectObjects(interactables, false);
       for (const h of hits) {
         if (h.object.userData.isCat) {
           petCat();
@@ -2849,6 +3030,7 @@
             walkTarget = new THREE.Vector3(h.point.x, 0, h.point.z);
             clampAndResolve(walkTarget);
             pendingStationId = null;
+            stuckTimer = 0;
           }
           return;
         }
@@ -2941,11 +3123,14 @@
     function navigateToStation(stationId) {
       const st = STATIONS.find((s) => s.id === stationId);
       if (!st) return;
-      if (player.position.distanceTo(st.interactPos) < 0.7) {
+      const targetPos = st.interactPos.clone();
+      clampAndResolve(targetPos);
+      if (player.position.distanceTo(targetPos) < 0.72 || player.position.distanceTo(st.pos) < 1.55) {
         openDialog(st);
       } else {
-        walkTarget = st.interactPos.clone();
+        walkTarget = targetPos;
         pendingStationId = stationId;
+        stuckTimer = 0;
       }
     }
 
@@ -2957,9 +3142,6 @@
       }
       return copy;
     }
-
-    let desiredCamPos = null;
-    let desiredTarget = null;
 
     function openDialog(st) {
       state.activeStation = st;
@@ -3126,6 +3308,7 @@
       player.rotation.y = Math.PI * 0.85;
       walkTarget = null;
       pendingStationId = null;
+      stuckTimer = 0;
       $('result-modal').classList.remove('open');
       updateHUD();
       showToast('已重新開始柏松藥局的一天！');
@@ -3145,7 +3328,6 @@
       closeDialog();
       desiredCamPos = new THREE.Vector3(player.position.x + 0.5, 5.4, player.position.z + 7.2);
       desiredTarget = new THREE.Vector3(player.position.x, 1.0, player.position.z - 0.6);
-      setTimeout(() => { desiredCamPos = null; desiredTarget = null; }, 900);
     };
     $('btn-audio').onclick = () => {
       audioEnabled = !audioEnabled;
@@ -3170,6 +3352,14 @@
 
     // ==================== 11. 動畫主迴圈 ====================
     const clock = new THREE.Clock();
+    const _lookTmp = new THREE.Vector3();
+    let shadowFrameSkip = 0;
+    let isPageHidden = false;
+
+    document.addEventListener('visibilitychange', () => {
+      isPageHidden = document.hidden;
+      if (!isPageHidden) clock.getDelta();
+    });
 
     function animateCharacter(ch, t, dt, isWalking = false, lookTarget = null) {
       const u = ch.userData;
@@ -3211,22 +3401,24 @@
         u.leftArm.rotation.x = -swing * 0.65;
         u.rightArm.rotation.x = swing * 0.35 - 0.3;
       } else {
-        u.leftHip.rotation.x = THREE.MathUtils.lerp(u.leftHip.rotation.x, 0, dt * 8);
-        u.rightHip.rotation.x = THREE.MathUtils.lerp(u.rightHip.rotation.x, 0, dt * 8);
+        u.leftHip.rotation.x = THREE.MathUtils.lerp(u.leftHip.rotation.x, 0, Math.min(1, dt * 8));
+        u.rightHip.rotation.x = THREE.MathUtils.lerp(u.rightHip.rotation.x, 0, Math.min(1, dt * 8));
       }
 
-      // 靠近玩家時微微轉頭注視
+      // 靠近玩家時微微轉頭注視（重用 _lookTmp 避免每幀 GC）
       if (lookTarget) {
-        const localPos = ch.worldToLocal(lookTarget.clone());
+        const localPos = ch.worldToLocal(_lookTmp.copy(lookTarget));
         const yaw = THREE.MathUtils.clamp(Math.atan2(localPos.x, localPos.z), -0.55, 0.55);
-        u.head.rotation.y = THREE.MathUtils.lerp(u.head.rotation.y, yaw, dt * 4);
+        u.head.rotation.y = THREE.MathUtils.lerp(u.head.rotation.y, yaw, Math.min(1, dt * 4));
       } else {
-        u.head.rotation.y = THREE.MathUtils.lerp(u.head.rotation.y, Math.sin(t * 0.9 + u.phase) * 0.06, dt * 2.5);
+        u.head.rotation.y = THREE.MathUtils.lerp(u.head.rotation.y, Math.sin(t * 0.9 + u.phase) * 0.06, Math.min(1, dt * 2.5));
       }
     }
 
     function animate() {
       requestAnimationFrame(animate);
+      if (isPageHidden) return;
+
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
 
@@ -3251,29 +3443,57 @@
         if (vx !== 0 || vz !== 0) {
           walkTarget = null;
           pendingStationId = null;
+          stuckTimer = 0;
           const len = Math.hypot(vx, vz);
           vx /= len; vz /= len;
           player.position.x += vx * spd * dt;
           player.position.z += vz * spd * dt;
           clampAndResolve(player.position);
           const targetRot = Math.atan2(vx, vz);
-          player.rotation.y += Math.atan2(Math.sin(targetRot - player.rotation.y), Math.cos(targetRot - player.rotation.y)) * dt * 10;
+          player.rotation.y += Math.atan2(Math.sin(targetRot - player.rotation.y), Math.cos(targetRot - player.rotation.y)) * Math.min(1, dt * 10);
           isMoving = true;
         } else if (walkTarget) {
           const dx = walkTarget.x - player.position.x;
           const dz = walkTarget.z - player.position.z;
           const dist = Math.hypot(dx, dz);
-          if (dist > 0.14) {
-            const mvx = (dx / dist) * spd * dt;
-            const mvz = (dz / dist) * spd * dt;
-            player.position.x += mvx;
-            player.position.z += mvz;
+          if (dist > 0.16) {
+            const prevX = player.position.x;
+            const prevZ = player.position.z;
+            const stepDist = Math.min(spd * dt, dist);
+            const dirX = dx / dist;
+            const dirZ = dz / dist;
+            player.position.x += dirX * stepDist;
+            player.position.z += dirZ * stepDist;
             clampAndResolve(player.position);
-            const targetRot = Math.atan2(dx, dz);
-            player.rotation.y += Math.atan2(Math.sin(targetRot - player.rotation.y), Math.cos(targetRot - player.rotation.y)) * dt * 10;
-            isMoving = true;
+
+            const moved = Math.hypot(player.position.x - prevX, player.position.z - prevZ);
+            if (moved < stepDist * 0.25) {
+              // 遇到障礙物時輕微切線滑移繞過，避免卡死原地抖動
+              player.position.x += -dirZ * stepDist * 0.65;
+              player.position.z += dirX * stepDist * 0.65;
+              clampAndResolve(player.position);
+              stuckTimer += dt;
+            } else {
+              stuckTimer = 0;
+            }
+
+            if (stuckTimer > 0.65) {
+              walkTarget = null;
+              stuckTimer = 0;
+              if (pendingStationId) {
+                const sid = pendingStationId;
+                pendingStationId = null;
+                const st = STATIONS.find((s) => s.id === sid);
+                if (st && player.position.distanceTo(st.pos) < 2.6) openDialog(st);
+              }
+            } else {
+              const targetRot = Math.atan2(dx, dz);
+              player.rotation.y += Math.atan2(Math.sin(targetRot - player.rotation.y), Math.cos(targetRot - player.rotation.y)) * Math.min(1, dt * 10);
+              isMoving = true;
+            }
           } else {
             walkTarget = null;
+            stuckTimer = 0;
             if (pendingStationId) {
               const sid = pendingStationId;
               pendingStationId = null;
@@ -3288,10 +3508,19 @@
         }
       }
 
-      // 鏡頭平滑插值（對話特寫或重置）
+      // 鏡頭幀率無關平滑插值（對話特寫或重置，到達即停止不跟手勢搶控制權）
       if (desiredCamPos && desiredTarget) {
-        camera.position.lerp(desiredCamPos, dt * 4.5);
-        controls.target.lerp(desiredTarget, dt * 4.5);
+        const camAlpha = 1 - Math.exp(-5.5 * dt);
+        camera.position.lerp(desiredCamPos, camAlpha);
+        controls.target.lerp(desiredTarget, camAlpha);
+        if (
+          state.cameraMode !== 'dialog' &&
+          camera.position.distanceTo(desiredCamPos) < 0.08 &&
+          controls.target.distanceTo(desiredTarget) < 0.08
+        ) {
+          desiredCamPos = null;
+          desiredTarget = null;
+        }
       }
 
       // 角色動畫
@@ -3365,15 +3594,33 @@
         }
       }
 
+      // 手機非旋轉期間每隔一幀更新陰影，減少 GPU 負擔
+      if (isMobileDevice && !isOrbitInteracting) {
+        shadowFrameSkip = (shadowFrameSkip + 1) % 2;
+        if (shadowFrameSkip === 0) renderer.shadowMap.needsUpdate = true;
+      }
+
       controls.update();
+      resolveCameraCollision();
       renderer.render(scene, camera);
     }
 
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+    // Resize 合併至 rAF，避免手機網址列收合時反覆重建緩衝區造成卡頓
+    let resizeRaf = 0;
+    function handleResize() {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = 0;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(getTargetPixelRatio());
+        renderer.setSize(w, h);
+      });
+    }
+    window.addEventListener('resize', handleResize);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', handleResize);
 
     // 啟動完成淡出 Loading
     updateHUD();
